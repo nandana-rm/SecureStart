@@ -1,4 +1,5 @@
 services:
+  # PostgreSQL Database
   postgres:
     image: postgres:16-alpine
     container_name: securestart_postgres
@@ -17,7 +18,7 @@ services:
       timeout: 5s
       retries: 5
 
-  # OWASP ZAP (Headless daemon mode for Module 2 security scanning)
+  # OWASP ZAP (Daemon mode on port 8080 for Module 2 scanning)
   zap:
     image: zaproxy/zap-stable:latest
     container_name: securestart_zap
@@ -25,8 +26,14 @@ services:
     command: zap.sh -daemon -host 0.0.0.0 -port 8080 -config api.disablekey=true -config api.addrs.addr.name=".*" -config api.addrs.addr.regex=true
     ports:
       - "8080:8080"
-    profiles:
-      - scanning
+
+  # OWASP Juice Shop (Local target on port 3000 for safe testing)
+  juice-shop:
+    image: bkimminich/juice-shop:latest
+    container_name: securestart_juice_shop
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
 
 volumes:
   postgres_data:

@@ -1,0 +1,35 @@
+[
+  {
+    "vuln_id": "v1-missing-csp",
+    "scan_id": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
+    "name": "Missing Content-Security-Policy Header",
+    "category": "A05:2021-Security Misconfiguration",
+    "severity": "Medium",
+    "source": "CUSTOM",
+    "affected_url": "https://example-business.com",
+    "description": "Content-Security-Policy (CSP) is an HTTP header that enables site operators to restrict the resources (such as JavaScript, CSS, Images) that the browser is allowed to load.",
+    "evidence": "Response headers did not include a Content-Security-Policy header."
+  },
+  {
+    "vuln_id": "v2-missing-httponly-cookie",
+    "scan_id": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
+    "name": "Session Cookie Missing HttpOnly Flag",
+    "category": "A07:2021-Identification and Authentication Failures",
+    "severity": "High",
+    "source": "CUSTOM",
+    "affected_url": "https://example-business.com",
+    "description": "A cookie set with a sensitive session identifier does not contain the HttpOnly flag, making it vulnerable to theft via Cross-Site Scripting (XSS).",
+    "evidence": "Set-Cookie: sessionid=xyz123; Path=/; Secure"
+  },
+  {
+    "vuln_id": "v3-server-banner",
+    "scan_id": "a1b2c3d4-e5f6-7a8b-9c0d-1e2f3a4b5c6d",
+    "name": "Server Version Disclosure",
+    "category": "A05:2021-Security Misconfiguration",
+    "severity": "Low",
+    "source": "CUSTOM",
+    "affected_url": "https://example-business.com",
+    "description": "The web server discloses its exact version banner in HTTP response headers.",
+    "evidence": "Server: Apache/2.4.49 (Unix) OpenSSL/1.1.1d"
+  }
+]

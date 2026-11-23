@@ -1,0 +1,38 @@
+{
+  "v1-missing-csp": {
+    "rec_id": "r1",
+    "vuln_id": "v1-missing-csp",
+    "explanation": "Your website lacks a Content Security Policy, which acts like a digital bouncer telling browsers which scripts and images are authorized to load.",
+    "business_impact": "Without this defense, attackers could inject malicious scripts into your website to steal customer credentials or hijack customer sessions.",
+    "remediation_steps": [
+      "Open your web server configuration (Nginx, Apache, or Cloudflare).",
+      "Add the Content-Security-Policy header with safe default directives, e.g., default-src 'self'.",
+      "Test your site to ensure legitimate third-party widgets (analytics, payment gateways) continue working."
+    ],
+    "priority": 2
+  },
+  "v2-missing-httponly-cookie": {
+    "rec_id": "r2",
+    "vuln_id": "v2-missing-httponly-cookie",
+    "explanation": "Your authentication cookies are accessible to client-side JavaScript code because the HttpOnly flag is missing.",
+    "business_impact": "If an attacker exploits any script weakness on your site, they can directly copy your users' logged-in sessions and impersonate them.",
+    "remediation_steps": [
+      "Locate the session cookie configuration in your backend application or framework.",
+      "Enable the httpOnly: true setting when creating session cookies.",
+      "Also verify that the secure: true flag is enabled for HTTPS traffic."
+    ],
+    "priority": 1
+  },
+  "v3-server-banner": {
+    "rec_id": "r3",
+    "vuln_id": "v3-server-banner",
+    "explanation": "Your web server reveals its exact software version in public HTTP headers.",
+    "business_impact": "Automated scanners and hackers can easily identify known vulnerabilities matching that specific server version.",
+    "remediation_steps": [
+      "In Apache, set ServerTokens Prod and ServerSignature Off in httpd.conf.",
+      "In Nginx, set server_tokens off; in nginx.conf.",
+      "Reload your web server service."
+    ],
+    "priority": 3
+  }
+}

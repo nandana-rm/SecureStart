@@ -6,6 +6,9 @@ from sqlalchemy import text
 from app.core.config import settings
 from app.core.database import engine, Base, get_db
 from app.api.v1.router import api_router
+from app.module1.router import router as module1_router
+from app.module2.router import router as module2_router
+from app.module3.router import router as module3_router
 import app.models  # Ensures all models are imported and registered with Base
 
 
@@ -38,6 +41,9 @@ if settings.BACKEND_CORS_ORIGINS:
 
 # Mount API Routers
 app.include_router(api_router, prefix=settings.API_V1_PREFIX)
+app.include_router(module1_router, prefix=settings.API_V1_PREFIX)
+app.include_router(module2_router, prefix=settings.API_V1_PREFIX)
+app.include_router(module3_router, prefix=settings.API_V1_PREFIX)
 
 
 @app.get("/health", tags=["Health"])

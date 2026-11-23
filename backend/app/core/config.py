@@ -13,6 +13,7 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "securestart-dev-secret-key-change-in-production-min-32-chars"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24  # 1 day
     ALGORITHM: str = "HS256"
+    ALLOW_LOCAL_TARGETS: bool = False
 
     # PostgreSQL Database URL
     DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/securestart_db"
