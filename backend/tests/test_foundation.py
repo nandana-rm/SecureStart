@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 from app.main import app
+from app.core.config import settings
 
 client = TestClient(app)
 
@@ -39,7 +40,7 @@ def test_auth_register_duplicate_prevention():
     assert "already exists" in response.json()["detail"]
 
 
-def test_website_registration_blocks_localhost_ssrf():
+def test_website_registration_ssrf_flag():
     # Login as demo user
     login_res = client.post(
         "/api/v1/auth/login",
@@ -49,13 +50,23 @@ def test_website_registration_blocks_localhost_ssrf():
     token = login_res.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
 
-    # Attempt to register localhost
-    res = client.post(
+    # 1. When ALLOW_LOCAL_TARGETS is False -> strictly block localhost
+    settings.ALLOW_LOCAL_TARGETS = False
+    res_blocked = client.post(
         "/api/v1/websites/",
         json={"url": "http://localhost:8080"},
         headers=headers
     )
-    assert res.status_code == 422  # Pydantic validation error for localhost
+    assert res_blocked.status_code == 422
+
+    # 2. When ALLOW_LOCAL_TARGETS is True -> allow dev targets (e.g. Juice Shop)
+    settings.ALLOW_LOCAL_TARGETS = True
+    res_allowed = client.post(
+        "/api/v1/websites/",
+        json={"url": "http://localhost:3000"},
+        headers=headers
+    )
+    assert res_allowed.status_code in (201, 400)  # 201 or already registered
 
 
 def test_get_current_user_profile():
@@ -70,3 +81,18 @@ def test_get_current_user_profile():
     res = client.get("/api/v1/auth/me", headers=headers)
     assert res.status_code == 200
     assert res.json()["email"] == "demo@securestart.com"
+
+
+def test_modular_routes_mounted():
+    # Verify module 1, 2, and 3 routers are active
+    m1 = client.get("/api/v1/module1/status")
+    assert m1.status_code == 200
+    assert m1.json()["owner"] == "Anirudhh Kansara"
+
+    m2 = client.get("/api/v1/module2/status")
+    assert m2.status_code == 200
+    assert m2.json()["owner"] == "Viya Pinto"
+
+    m3 = client.get("/api/v1/module3/status")
+    assert m3.status_code == 200
+    assert m3.json()["owner"] == "Nandana Rajesh Menon"
