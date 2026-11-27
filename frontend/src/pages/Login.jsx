@@ -1,129 +1,374 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Shield, Lock, Mail, ArrowRight } from 'lucide-react';
-import { authApi } from '../services/api';
-import ErrorBanner from '../components/ErrorBanner';
+import { useSecurity } from '../context/SecurityContext';
+import {
+  Shield,
+  Lock,
+  Mail,
+  User,
+  Building,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import Toast from '../components/Toast';
 
 export default function Login() {
   const navigate = useNavigate();
+  const { login, register, showToast } = useSecurity();
+
+  const [isRegister, setIsRegister] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
+
+  // Form states
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [name, setName] = useState('');
+  const [company, setCompany] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = async (e) => {
+  const handleLoginSubmit = (e) => {
     e.preventDefault();
     setError('');
-    setLoading(true);
 
-    try {
-      await authApi.login(email.trim(), password);
-      navigate('/dashboard');
-    } catch (err) {
-      setError(err.message || 'Incorrect email or password');
-    } finally {
-      setLoading(false);
+    if (!email || !password) {
+      setError('Please provide both your business email and password.');
+      return;
     }
+
+    setLoading(true);
+    setTimeout(() => {
+      const res = login(email, password);
+      setLoading(false);
+      if (res.success) {
+        navigate('/dashboard');
+      } else {
+        setError(res.error);
+      }
+    }, 300);
   };
 
-  const fillDemoCreds = (userType) => {
-    if (userType === 'admin') {
-      setEmail('admin@securestart.com');
-      setPassword('AdminPassword123!');
-    } else {
-      setEmail('demo@securestart.com');
-      setPassword('DemoUser123!');
+  const handleRegisterSubmit = (e) => {
+    e.preventDefault();
+    setError('');
+
+    if (!name || !email || !password || !confirmPassword) {
+      setError('All fields are required.');
+      return;
     }
+
+    // Basic email format validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email.trim())) {
+      setError('Please enter a valid business email address.');
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters long.');
+      return;
+    }
+
+    setLoading(true);
+    setTimeout(() => {
+      const res = register({ name, email, company, password });
+      setLoading(false);
+      if (res.success) {
+        navigate('/dashboard');
+      } else {
+        setError(res.error);
+      }
+    }, 350);
+  };
+
+
+  const handleForgotPassword = (e) => {
+    e.preventDefault();
+    if (!resetEmail) return;
+    showToast(`Password recovery link sent to ${resetEmail}`, 'success');
+    setShowForgotPassword(false);
+    setResetEmail('');
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center py-12 sm:px-6 lg:px-8 bg-slate-50">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="flex justify-center items-center gap-2">
-          <div className="w-12 h-12 rounded-xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-200">
-            <Shield className="w-7 h-7 text-white" />
+    <div className="min-h-screen bg-charcoal-900 flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8 relative selection:bg-lavender/30">
+      <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
+        <div className="flex justify-center items-center gap-2.5">
+          <div className="w-10 h-10 rounded-xl bg-lavender/10 border border-lavender/25 flex items-center justify-center text-lavender shadow-sm">
+            <Shield className="w-5 h-5 text-lavender" />
           </div>
+          <span className="font-extrabold text-xl tracking-tight text-white font-sans">
+            SecureStart
+          </span>
         </div>
-        <h2 className="mt-4 text-center text-3xl font-extrabold text-slate-900 tracking-tight">
-          SecureStart
-        </h2>
-        <p className="mt-2 text-center text-sm text-slate-600">
-          AI-Assisted Website Security Assessment Platform
+        <p className="mt-1.5 text-center text-xs text-charcoal-400 font-medium">
+          Website Security & Vulnerability Assessment Platform
         </p>
-      </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4">
-        <div className="bg-white py-8 px-6 shadow-xl shadow-slate-200/50 rounded-2xl border border-slate-100 sm:px-10">
-          <ErrorBanner message={error} onDismiss={() => setError('')} />
-
-          <form className="space-y-5" onSubmit={handleSubmit}>
-            <div>
-              <label className="block text-sm font-semibold text-slate-700">Email Address</label>
-              <div className="mt-1.5 relative rounded-lg shadow-sm">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                  <Mail className="w-5 h-5" />
-                </div>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@business.com"
-                  className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 text-sm"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-slate-700">Password</label>
-              <div className="mt-1.5 relative rounded-lg shadow-sm">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                  <Lock className="w-5 h-5" />
-                </div>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="block w-full pl-10 pr-3 py-2.5 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:border-indigo-600 text-sm"
-                />
-              </div>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full flex justify-center items-center gap-2 py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 transition"
-            >
-              {loading ? 'Signing in...' : 'Sign In to Dashboard'}
-              {!loading && <ArrowRight className="w-4 h-4" />}
-            </button>
-          </form>
-
-          <div className="mt-6 pt-6 border-t border-slate-100">
-            <p className="text-xs text-center text-slate-500 font-medium mb-3">
-              Quick Dev Logins:
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => fillDemoCreds('demo')}
-                className="py-1.5 px-3 text-xs font-semibold rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
-              >
-                Demo User
-              </button>
-              <button
-                type="button"
-                onClick={() => fillDemoCreds('admin')}
-                className="py-1.5 px-3 text-xs font-semibold rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition"
-              >
-                Administrator
-              </button>
-            </div>
-          </div>
+        {/* Auth Mode Toggle */}
+        <div className="mt-5 flex bg-charcoal-850 p-1 rounded-xl border border-white/[0.06]">
+          <button
+            type="button"
+            onClick={() => {
+              setIsRegister(false);
+              setError('');
+            }}
+            className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+              !isRegister
+                ? 'bg-white/[0.09] text-white shadow-sm border border-white/[0.08]'
+                : 'text-charcoal-400 hover:text-white'
+            }`}
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIsRegister(true);
+              setError('');
+            }}
+            className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all ${
+              isRegister
+                ? 'bg-white/[0.09] text-white shadow-sm border border-white/[0.08]'
+                : 'text-charcoal-400 hover:text-white'
+            }`}
+          >
+            Create Account
+          </button>
         </div>
       </div>
+
+      <div className="mt-5 sm:mx-auto sm:w-full sm:max-w-md relative z-10">
+        <div className="linear-card py-6 px-6 shadow-modal sm:px-8">
+          {error && (
+            <div className="mb-4 p-2.5 rounded-xl bg-cyber-red/10 border border-cyber-red/25 text-cyber-red text-xs">
+              {error}
+            </div>
+          )}
+
+          {!isRegister ? (
+            /* Sign In Form */
+            <form onSubmit={handleLoginSubmit} className="space-y-3.5">
+              <div>
+                <label className="block text-[10px] font-bold text-charcoal-400 uppercase tracking-wider mb-1">
+                  Business Email
+                </label>
+                <div className="relative">
+                  <Mail className="w-3.5 h-3.5 text-charcoal-400 absolute left-3 top-3 pointer-events-none" />
+                  <input
+                    type="email"
+                    required
+                    placeholder="name@business.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full bg-charcoal-900 border border-white/[0.08] rounded-xl pl-9 pr-3.5 py-2 text-xs text-white placeholder-charcoal-500 focus:outline-none focus:border-lavender transition"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[10px] font-bold text-charcoal-400 uppercase tracking-wider">
+                    Password
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowForgotPassword(true)}
+                    className="text-[10px] text-lavender hover:underline font-semibold"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+                <div className="relative">
+                  <Lock className="w-3.5 h-3.5 text-charcoal-400 absolute left-3 top-3 pointer-events-none" />
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    placeholder="••••••••••••"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full bg-charcoal-900 border border-white/[0.08] rounded-xl pl-9 pr-9 py-2 text-xs text-white placeholder-charcoal-500 focus:outline-none focus:border-lavender transition"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute inset-y-0 right-0 pr-3 flex items-center text-charcoal-400 hover:text-white"
+                  >
+                    {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex items-center">
+                <input
+                  id="remember-me"
+                  type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded bg-charcoal-900 border-charcoal-700 text-lavender focus:ring-lavender focus:ring-offset-charcoal-900"
+                />
+                <label htmlFor="remember-me" className="ml-2 block text-[11px] text-charcoal-400">
+                  Keep me signed in
+                </label>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 px-4 rounded-xl bg-lavender hover:bg-lavender-hover text-charcoal-950 font-bold text-xs shadow-card-glow flex items-center justify-center gap-1.5 transition disabled:opacity-50 mt-1"
+              >
+                {loading ? 'Signing in...' : 'Sign In to Dashboard'}
+                {!loading && <ArrowRight className="w-3.5 h-3.5" />}
+              </button>
+            </form>
+          ) : (
+            /* Register Account Form */
+            <form onSubmit={handleRegisterSubmit} className="space-y-3">
+              <div>
+                <label className="block text-[10px] font-bold text-charcoal-400 uppercase tracking-wider mb-1">
+                  Full Name
+                </label>
+                <div className="relative">
+                  <User className="w-3.5 h-3.5 text-charcoal-400 absolute left-3 top-3 pointer-events-none" />
+                  <input
+                    type="text"
+                    required
+                    placeholder="Dr. Samantha Smith"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full bg-charcoal-900 border border-white/[0.08] rounded-xl pl-9 pr-3.5 py-2 text-xs text-white placeholder-charcoal-500 focus:outline-none focus:border-lavender transition"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-charcoal-400 uppercase tracking-wider mb-1">
+                  Business Email
+                </label>
+                <div className="relative">
+                  <Mail className="w-3.5 h-3.5 text-charcoal-400 absolute left-3 top-3 pointer-events-none" />
+                  <input
+                    type="email"
+                    required
+                    placeholder="samantha@smithretail.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full bg-charcoal-900 border border-white/[0.08] rounded-xl pl-9 pr-3.5 py-2 text-xs text-white placeholder-charcoal-500 focus:outline-none focus:border-lavender transition"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-charcoal-400 uppercase tracking-wider mb-1">
+                  Company / Store Name
+                </label>
+                <div className="relative">
+                  <Building className="w-3.5 h-3.5 text-charcoal-400 absolute left-3 top-3 pointer-events-none" />
+                  <input
+                    type="text"
+                    placeholder="Smith Retail Solutions (Optional)"
+                    value={company}
+                    onChange={(e) => setCompany(e.target.value)}
+                    className="w-full bg-charcoal-900 border border-white/[0.08] rounded-xl pl-9 pr-3.5 py-2 text-xs text-white placeholder-charcoal-500 focus:outline-none focus:border-lavender transition"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-charcoal-400 uppercase tracking-wider mb-1">
+                  Password
+                </label>
+                <div className="relative">
+                  <Lock className="w-3.5 h-3.5 text-charcoal-400 absolute left-3 top-3 pointer-events-none" />
+                  <input
+                    type="password"
+                    required
+                    placeholder="At least 6 characters"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="w-full bg-charcoal-900 border border-white/[0.08] rounded-xl pl-9 pr-3.5 py-2 text-xs text-white placeholder-charcoal-500 focus:outline-none focus:border-lavender transition"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-bold text-charcoal-400 uppercase tracking-wider mb-1">
+                  Confirm Password
+                </label>
+                <div className="relative">
+                  <Lock className="w-3.5 h-3.5 text-charcoal-400 absolute left-3 top-3 pointer-events-none" />
+                  <input
+                    type="password"
+                    required
+                    placeholder="Re-enter password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    className="w-full bg-charcoal-900 border border-white/[0.08] rounded-xl pl-9 pr-3.5 py-2 text-xs text-white placeholder-charcoal-500 focus:outline-none focus:border-lavender transition"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 px-4 rounded-xl bg-peach hover:bg-peach-hover text-charcoal-950 font-bold text-xs shadow-peach-glow flex items-center justify-center gap-1.5 transition disabled:opacity-50 mt-2"
+              >
+                {loading ? 'Creating Account...' : 'Register Account & Continue'}
+                {!loading && <ArrowRight className="w-3.5 h-3.5" />}
+              </button>
+            </form>
+          )}
+
+
+        </div>
+      </div>
+
+      {showForgotPassword && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-charcoal-950/80 backdrop-blur-md">
+          <div className="bg-charcoal-850 border border-white/[0.08] w-full max-w-xs rounded-2xl p-5 shadow-modal relative">
+            <button
+              onClick={() => setShowForgotPassword(false)}
+              className="absolute top-3.5 right-3.5 text-charcoal-400 hover:text-white"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <h3 className="text-sm font-bold text-white mb-0.5">Reset Password</h3>
+            <p className="text-[11px] text-charcoal-400 mb-3">
+              Enter your registered business email to receive recovery instructions.
+            </p>
+            <form onSubmit={handleForgotPassword} className="space-y-2.5">
+              <input
+                type="email"
+                required
+                placeholder="name@business.com"
+                value={resetEmail}
+                onChange={(e) => setResetEmail(e.target.value)}
+                className="w-full bg-charcoal-900 border border-white/[0.08] rounded-xl px-3 py-1.5 text-xs text-white placeholder-charcoal-500 focus:outline-none focus:border-lavender"
+              />
+              <button
+                type="submit"
+                className="w-full py-2 rounded-xl bg-lavender text-charcoal-950 font-bold text-xs shadow-card-glow"
+              >
+                Send Reset Link
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <Toast />
     </div>
   );
 }

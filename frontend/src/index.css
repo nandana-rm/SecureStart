@@ -3,7 +3,60 @@
 @tailwind utilities;
 
 @layer base {
-  body {
-    @apply font-sans bg-slate-50 text-slate-800;
+  html {
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
+
+  body {
+    @apply font-sans bg-charcoal-900 text-charcoal-100 antialiased selection:bg-lavender/25 selection:text-white min-h-screen;
+    background-color: #101116;
+    letter-spacing: -0.011em;
+  }
+}
+
+/* Custom Scrollbar - Sleek & Minimal */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #2a2b37;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3d3f50;
+}
+
+/* Linear-style Card Surface */
+.linear-card, .spectra-card {
+  @apply bg-charcoal-800 border border-white/[0.07] rounded-2xl transition-all duration-150;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3), inset 0 1px 0 0 rgba(255, 255, 255, 0.05);
+}
+
+.linear-card:hover, .spectra-card:hover {
+  @apply border-white/[0.12] bg-[#1b1c25];
+}
+
+/* Sleek Linear Pill */
+.spectra-pill {
+  @apply px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all duration-150 inline-flex items-center gap-1.5 tracking-tight;
+}
+
+/* Segmented Control Container */
+.segmented-control {
+  @apply inline-flex items-center p-1 rounded-xl bg-charcoal-900/90 border border-white/[0.06];
+}
+
+/* Code & monospace blocks */
+code, pre {
+  font-feature-settings: 'zero';
+}
+
+/* Numbers alignment */
+.metric-num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
 }

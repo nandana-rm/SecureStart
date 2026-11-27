@@ -1,0 +1,135 @@
+import React from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { useSecurity } from '../context/SecurityContext';
+import {
+  LayoutDashboard,
+  Globe,
+  ShieldCheck,
+  History,
+  FileText,
+  Settings,
+  HelpCircle,
+  LogOut,
+  Shield,
+  Store,
+} from 'lucide-react';
+
+export default function Sidebar() {
+  const { user, logout } = useSecurity();
+  const navigate = useNavigate();
+
+  const navItems = [
+    { name: 'Store Overview', path: '/dashboard', icon: LayoutDashboard },
+    { name: 'My Websites', path: '/websites', icon: Globe },
+    { name: 'Security Checkup', path: '/scans', icon: ShieldCheck },
+    { name: 'Checkup History', path: '/history', icon: History },
+    { name: 'Reports & Audits', path: '/reports', icon: FileText },
+  ];
+
+  const secondaryItems = [
+    { name: 'Settings', path: '/settings', icon: Settings },
+    { name: 'Help & Guides', path: '/support', icon: HelpCircle },
+  ];
+
+  return (
+    <aside className="w-60 bg-charcoal-850 border-r border-white/[0.06] flex flex-col justify-between shrink-0 h-screen sticky top-0 select-none z-30">
+      {/* Top Logo */}
+      <div>
+        <div className="h-16 px-5 flex items-center justify-between border-b border-white/[0.06]">
+          <NavLink to="/dashboard" className="flex items-center gap-2.5 group">
+            <div className="w-8 h-8 rounded-lg bg-lavender/10 border border-lavender/25 flex items-center justify-center text-lavender shadow-sm group-hover:border-lavender/40 transition">
+              <Shield className="w-4 h-4 text-lavender" />
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <span className="font-bold text-[14px] tracking-tight text-white font-sans">SecureStart</span>
+              </div>
+            </div>
+          </NavLink>
+        </div>
+
+        {/* Primary Navigation for Small Business Owner */}
+        <div className="px-3 py-5 space-y-0.5">
+          <div className="px-3 pb-2 text-[10px] font-semibold text-charcoal-400 uppercase tracking-wider">
+            Store Management
+          </div>
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                className={({ isActive }) =>
+                  `flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium transition-all duration-150 ${
+                    isActive
+                      ? 'bg-white/[0.08] text-white font-semibold border border-white/[0.08] shadow-sm'
+                      : 'text-charcoal-400 hover:text-white hover:bg-white/[0.03]'
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-lavender' : 'text-charcoal-400'}`} />
+                    <span className="truncate">{item.name}</span>
+                  </>
+                )}
+              </NavLink>
+            );
+          })}
+
+          <div className="pt-5 px-3 pb-2 text-[10px] font-semibold text-charcoal-400 uppercase tracking-wider">
+            Preferences
+          </div>
+          {secondaryItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.path}
+                to={item.path}
+                className={({ isActive }) =>
+                  `flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium transition-all duration-150 ${
+                    isActive
+                      ? 'bg-white/[0.08] text-white font-semibold border border-white/[0.08] shadow-sm'
+                      : 'text-charcoal-400 hover:text-white hover:bg-white/[0.03]'
+                  }`
+                }
+              >
+                {({ isActive }) => (
+                  <>
+                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-lavender' : 'text-charcoal-400'}`} />
+                    <span className="truncate">{item.name}</span>
+                  </>
+                )}
+              </NavLink>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Bottom User Card (Small Business Owner) */}
+      <div className="p-3 border-t border-white/[0.06] bg-[#121319]">
+        <div className="bg-charcoal-800/80 border border-white/[0.06] rounded-xl p-2.5 flex items-center justify-between">
+          <div className="flex items-center gap-2.5 overflow-hidden">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-lavender/30 to-peach/30 border border-lavender/25 flex items-center justify-center font-bold text-xs text-white shrink-0">
+              {user?.avatar || 'VP'}
+            </div>
+            <div className="overflow-hidden">
+              <h4 className="text-xs font-semibold text-white truncate leading-tight">{user?.name || 'Viya Pinto'}</h4>
+              <p className="text-[10px] text-charcoal-400 truncate">{user?.company || 'Nova Retail Solutions'}</p>
+            </div>
+          </div>
+          <button
+            onClick={() => {
+              logout();
+              navigate('/login');
+            }}
+            title="Sign Out"
+            className="text-charcoal-400 hover:text-cyber-red p-1 rounded-lg hover:bg-white/[0.05] transition"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    </aside>
+  );
+}
