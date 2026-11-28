@@ -1,4 +1,4 @@
-from typing import List, Union
+from typing import List, Union, Optional
 from pydantic import AnyHttpUrl, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -15,8 +15,15 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ALLOW_LOCAL_TARGETS: bool = False
 
-    # PostgreSQL Database URL
+    # PostgreSQL Database URL & Supabase Configuration (Module 3 Shared Database)
     DATABASE_URL: str = "postgresql+psycopg://postgres:postgres@localhost:5432/securestart_db"
+    SUPABASE_URL: Optional[str] = None
+    SUPABASE_ANON_KEY: Optional[str] = None
+    SUPABASE_SERVICE_ROLE_KEY: Optional[str] = None
+    DB_POOL_SIZE: int = 5
+    DB_MAX_OVERFLOW: int = 10
+    DB_POOL_TIMEOUT: int = 30
+    DB_POOL_RECYCLE: int = 300  # Recycle cloud connections every 5 minutes
 
     # Initial Superuser / Admin
     FIRST_SUPERUSER_EMAIL: str = "admin@securestart.com"
