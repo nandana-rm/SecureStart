@@ -294,10 +294,10 @@ def normalize_finding(
     )
     severity = normalize_severity(raw_severity, fallback="Unknown")
 
-    # 4. Extract Category (e.g. OWASP category)
+    # 4. Extract Category (e.g. OWASP category or CWE classification)
     category = _extract_first_present(
         raw_finding,
-        ["category", "type", "owasp_category", "alert_type", "wascid"],
+        ["category", "type", "owasp_category", "alert_type", "wascid", "cweid", "cwe_id", "cwe"],
         default="A05:2021-Security Misconfiguration",
     )
 
@@ -328,10 +328,11 @@ def normalize_finding(
 
         source = "ZAP" if zap_detected else "CUSTOM"
 
-    # 7. Extract Vulnerability Identifier
+    # 7. Extract Genuinely Unique Vulnerability Identifier (vuln_id, CVE, pluginId)
+    # Note: CWE identifiers represent vulnerability categories/classes, not unique findings.
     vuln_id = _extract_first_present(
         raw_finding,
-        ["vuln_id", "id", "pluginId", "plugin_id", "cweid", "cwe_id"],
+        ["vuln_id", "id", "cve", "cve_id", "pluginId", "plugin_id"],
         default=None,
     )
     if vuln_id is not None:

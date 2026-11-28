@@ -22,6 +22,8 @@ Scoring Model:
 
 from typing import Any, Dict, List, Optional, Tuple, Union
 
+from app.module2.deduplication import build_deduplication_key, deduplicate_findings
+
 
 # Standard PRD severity deductions
 SEVERITY_DEDUCTIONS: Dict[str, int] = {
@@ -66,25 +68,8 @@ def compute_posture_rating(score: int) -> str:
         return "At Risk"
 
 
-def _build_deduplication_key(item: Any) -> Union[str, Tuple[str, str, str]]:
-    """
-    Constructs a deduplication key using the priority order:
-    1. fingerprint_hash (if present and non-empty)
-    2. vuln_id (if present and non-empty)
-    3. Composite key: (name, affected_url, category)
-    """
-    fingerprint = _extract_field(item, "fingerprint_hash")
-    if fingerprint is not None and str(fingerprint).strip():
-        return f"fp:{str(fingerprint).strip()}"
-
-    vuln_id = _extract_field(item, "vuln_id")
-    if vuln_id is not None and str(vuln_id).strip():
-        return f"vid:{str(vuln_id).strip()}"
-
-    name = str(_extract_field(item, "name", "") or "").strip().lower()
-    url = str(_extract_field(item, "affected_url", "") or "").strip().lower()
-    category = str(_extract_field(item, "category", "") or "").strip().lower()
-    return ("composite", name, url, category)
+# Re-export build_deduplication_key as _build_deduplication_key for internal compatibility
+_build_deduplication_key = build_deduplication_key
 
 
 def calculate_security_score(
@@ -132,7 +117,7 @@ def calculate_security_score(
 
         # 1. Deduplication check
         dedup_key = _build_deduplication_key(item)
-        if dedup_key in seen_keys:
+        if dedup_key is None or dedup_key in seen_keys:
             continue
         seen_keys.add(dedup_key)
         unique_findings_count += 1
