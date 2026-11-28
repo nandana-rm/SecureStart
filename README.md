@@ -98,7 +98,7 @@ SecureStart provides an automated, accessible, and structured security platform 
   - Visual security dashboards with Recharts visualizations, radial score gauges, and segmented risk bars.
   - Website inventory management, verification wizards, scan history, and scan detail drill-downs.
 
-- **Database Architecture & Migration Management:**
+- **Database Architecture & Migration Management (Module 3):**
   - Relational schema for users, websites, scans, vulnerabilities, recommendations, and audit logs.
   - Authoritative database schema versioning managed via Alembic.
 
