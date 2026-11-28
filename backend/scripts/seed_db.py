@@ -8,24 +8,28 @@ import os
 # Add parent directory to sys.path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
+from alembic.config import Config
+from alembic import command
 from app.core.database import SessionLocal, engine, Base
 from app.core.config import settings
 from app.core.security import hash_password
 from app.models.user import User, AuditLog
 from app.models.website import Website
 from app.models.scan import Scan, Vulnerability
-from app.models.report import Recommendation
+from app.models.report import Recommendation, RemediationRecord, Report
 
 
 def seed_database():
     print("=" * 60)
-    print("🚀 SecureStart Database Seeding")
-    print(f"📡 Connecting to: {settings.DATABASE_URL}")
+    print("🚀 SecureStart Database Seeding (Alembic Authoritative)")
     print("=" * 60)
 
-    # 1. Create all tables
-    Base.metadata.create_all(bind=engine)
-    print("✓ Verified and created database schema tables.")
+    # 1. Apply Alembic migrations as the authoritative schema workflow
+    alembic_cfg_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "alembic.ini"))
+    alembic_cfg = Config(alembic_cfg_path)
+    print("Applying Alembic migrations to target database...")
+    command.upgrade(alembic_cfg, "head")
+    print("✓ Verified and applied Alembic database migrations successfully.")
 
     db = SessionLocal()
     try:
@@ -52,7 +56,9 @@ def seed_database():
             db.commit()
             print(f"✓ Created Administrator account: {admin.email} (Password: {settings.FIRST_SUPERUSER_PASSWORD})")
         else:
-            print(f"ℹ Administrator account already exists: {admin.email}")
+            admin.password_hash = hash_password(settings.FIRST_SUPERUSER_PASSWORD)
+            db.commit()
+            print(f"ℹ Administrator account already exists; refreshed credentials for: {admin.email}")
 
         # 3. Seed Demo Regular User
         demo_email = "demo@securestart.com"
