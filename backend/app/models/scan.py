@@ -27,6 +27,7 @@ class Vulnerability(Base, TimestampMixin):
 
     vuln_id = Column(String(36), primary_key=True, default=generate_uuid, index=True)
     scan_id = Column(String(36), ForeignKey("scans.scan_id", ondelete="CASCADE"), nullable=False, index=True)
+    fingerprint_hash = Column(String(64), nullable=True, index=True)  # Deterministic issue fingerprint
     name = Column(String(255), nullable=False)
     category = Column(String(255), nullable=False)  # OWASP category
     severity = Column(String(50), nullable=False, index=True)  # Critical, High, Medium, Low, Informational
