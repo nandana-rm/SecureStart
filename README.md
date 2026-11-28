@@ -6,6 +6,10 @@ SecureStart is a web application designed to help small and medium-sized busines
 
 ---
 
+**Repository:** https://github.com/nandana-rm/SecureStart
+
+---
+
 ## Table of Contents
 
 - [1. Project Overview](#1-project-overview)
