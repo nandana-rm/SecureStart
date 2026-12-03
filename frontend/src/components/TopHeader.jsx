@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate, useLocation, Link, NavLink } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useSecurity } from '../context/SecurityContext';
 import {
   Search,
@@ -7,17 +7,12 @@ import {
   ChevronDown,
   LogOut,
   Settings as SettingsIcon,
-  Store,
-  Sparkles,
-  LayoutDashboard,
-  Globe,
   ShieldCheck,
-  FileText,
-  ShieldAlert,
-  Zap,
+  Menu,
 } from 'lucide-react';
+import UserAvatar from './UserAvatar';
 
-export default function TopHeader() {
+export default function TopHeader({ onOpenMobileMenu = () => {} }) {
   const { user, notifications, websites, vulnerabilities, markNotificationRead, clearAllNotifications, logout } = useSecurity();
   const navigate = useNavigate();
   const location = useLocation();
@@ -30,6 +25,19 @@ export default function TopHeader() {
   const notifRef = useRef(null);
   const profileRef = useRef(null);
   const searchRef = useRef(null);
+  const searchInputRef = useRef(null);
+
+  useEffect(() => {
+    function handleKeyDown(e) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        setShowSearchResults(true);
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   useEffect(() => {
     function handleClickOutside(e) {
@@ -64,9 +72,10 @@ export default function TopHeader() {
     const path = location.pathname;
     if (path === '/dashboard') return { title: 'Store Health Overview', sub: 'Website security & customer checkout protection' };
     if (path === '/websites') return { title: 'My Websites', sub: 'Manage your verified business web properties' };
+    if (path.includes('/verify')) return { title: 'Website Verification', sub: 'Allowlist gatekeeper & target validation' };
     if (path === '/scans') return { title: 'Security Checkup', sub: 'Non-destructive automated website checkup' };
     if (path.startsWith('/scans/')) return { title: 'Store Security Report', sub: 'Action items & plain-English fix guides' };
-    if (path === '/history') return { title: 'Checkup History', sub: 'Track your store security score over time' };
+    if (path.includes('/history')) return { title: 'Checkup History', sub: 'Track your website security score over time' };
     if (path === '/reports') return { title: 'Security Reports', sub: 'Downloadable executive summaries for developers & partners' };
     if (path === '/settings') return { title: 'Store Settings', sub: 'Organization profile and alert preferences' };
     if (path === '/support') return { title: 'Help & Guides', sub: 'Plain-English cybersecurity guides & specialist support' };
@@ -74,68 +83,49 @@ export default function TopHeader() {
   };
 
   const page = getPageInfo();
-
-  // Floating Center Pill Navigation Items (from Fortexa & Insighta)
-  const navPills = [
-    { label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
-    { label: 'My Websites', path: '/websites', icon: Globe },
-    { label: 'Security Scans', path: '/scans', icon: ShieldCheck },
-    { label: 'Reports', path: '/reports', icon: FileText },
-  ];
+  const verifiedCount = websites.filter((w) => w.is_verified).length;
 
   return (
-    <header className="h-16 bg-charcoal-900 border-b border-white/[0.06] px-6 lg:px-8 flex items-center justify-between sticky top-0 z-20">
-      {/* Title & Subtitle */}
-      <div className="shrink-0">
-        <h1 className="text-sm font-bold text-white tracking-tight leading-tight">{page.title}</h1>
-        <p className="text-[11px] text-charcoal-400 font-medium hidden sm:block">{page.sub}</p>
+    <header className="h-16 bg-charcoal-900/95 backdrop-blur-md border-b border-white/[0.06] px-4 sm:px-6 lg:px-8 flex items-center justify-between sticky top-0 z-20 gap-4">
+      {/* Mobile Menu Trigger + Current Page Title */}
+      <div className="flex items-center gap-3 min-w-0">
+        <button
+          type="button"
+          onClick={onOpenMobileMenu}
+          className="lg:hidden w-9 h-9 rounded-xl bg-charcoal-800 border border-white/[0.08] flex items-center justify-center text-charcoal-200 hover:text-white hover:border-white/[0.18] transition shrink-0"
+          aria-label="Open navigation menu"
+        >
+          <Menu className="w-4 h-4" />
+        </button>
+        <div className="min-w-0">
+          <h1 className="text-sm font-bold text-white tracking-tight leading-tight truncate">{page.title}</h1>
+          <p className="text-[11px] text-charcoal-400 font-medium hidden sm:block truncate">{page.sub}</p>
+        </div>
       </div>
 
-      {/* Floating Center Pill Navigation Capsule (Inspired by Fortexa & Insighta) */}
-      <nav className="hidden md:flex items-center gap-1 bg-charcoal-850/90 border border-white/[0.08] p-1 rounded-2xl shadow-card backdrop-blur-md">
-        {navPills.map((pill) => {
-          const Icon = pill.icon;
-          const isActive = location.pathname === pill.path;
-          return (
-            <NavLink
-              key={pill.path}
-              to={pill.path}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all duration-200 ${
-                isActive
-                  ? 'bg-white/[0.09] text-white border border-white/[0.12] shadow-[0_0_12px_rgba(165,168,255,0.18)]'
-                  : 'text-charcoal-400 hover:text-white hover:bg-white/[0.03]'
-              }`}
-            >
-              <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-lavender' : 'text-charcoal-400'}`} />
-              <span>{pill.label}</span>
-            </NavLink>
-          );
-        })}
-      </nav>
-
-      {/* Right Controls */}
-      <div className="flex items-center gap-3">
-        {/* Search Input */}
+      {/* Right Controls: Spacious Command Search + Gatekeeper Pill + Alerts + Profile */}
+      <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+        {/* Command Search Input */}
         <div className="relative" ref={searchRef}>
           <div className="relative flex items-center">
             <Search className="w-3.5 h-3.5 text-charcoal-400 absolute left-3 pointer-events-none" />
             <input
+              ref={searchInputRef}
               type="text"
-              placeholder="Search websites or guides..."
+              placeholder="Search websites or findings..."
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
                 setShowSearchResults(true);
               }}
               onFocus={() => setShowSearchResults(true)}
-              className="w-40 sm:w-56 lg:w-60 bg-charcoal-800 border border-white/[0.07] rounded-xl pl-8 pr-10 py-1.5 text-xs text-white placeholder-charcoal-400 focus:outline-none focus:border-lavender/70 focus:bg-[#1a1b24] transition"
+              className="w-40 sm:w-64 lg:w-80 bg-charcoal-850 border border-white/[0.08] rounded-xl pl-8 pr-11 py-1.5 text-xs text-white placeholder-charcoal-400 focus:outline-none focus:border-lavender/70 focus:bg-charcoal-800 transition"
             />
-            <span className="hidden sm:inline-block absolute right-2.5 text-[10px] font-mono text-charcoal-400 bg-charcoal-700/60 px-1.5 py-0.5 rounded border border-white/[0.06] pointer-events-none">
+            <span className="hidden sm:inline-block absolute right-2.5 text-[10px] font-mono text-charcoal-400 bg-charcoal-800 px-1.5 py-0.5 rounded border border-white/[0.07] pointer-events-none">
               ⌘K
             </span>
           </div>
 
-          {/* Search Dropdown */}
           {showSearchResults && searchQuery.trim() && (
             <div className="absolute right-0 mt-2 w-80 bg-charcoal-800 border border-white/[0.08] rounded-2xl shadow-modal p-3 z-50 text-xs">
               <div className="text-[10px] font-bold uppercase tracking-wider text-charcoal-400 px-2 py-1">
@@ -154,9 +144,9 @@ export default function TopHeader() {
                     }}
                     className="w-full text-left px-2.5 py-2 rounded-lg hover:bg-white/[0.04] flex items-center justify-between transition"
                   >
-                    <span className="font-semibold text-white">{site.domain}</span>
-                    <span className="text-[11px] text-lavender font-bold">
-                      {site.latest_score ? `${site.latest_score}/100` : 'Unverified'}
+                    <span className="font-semibold text-white truncate">{site.domain}</span>
+                    <span className="text-[11px] text-lavender font-bold shrink-0">
+                      {site.latest_score !== null ? `${site.latest_score}/100` : site.is_verified ? 'Verified' : 'Unverified'}
                     </span>
                   </button>
                 ))
@@ -174,7 +164,7 @@ export default function TopHeader() {
                   <button
                     key={vuln.vuln_id}
                     onClick={() => {
-                      navigate('/scans/scan-shopnova-latest');
+                      navigate(`/scans/${vuln.scan_id || 'scan-shopnova-latest'}`);
                       setShowSearchResults(false);
                       setSearchQuery('');
                     }}
@@ -188,6 +178,16 @@ export default function TopHeader() {
             </div>
           )}
         </div>
+
+        {/* Subtle Allowlist Status Pill */}
+        <Link
+          to="/websites"
+          className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-charcoal-850 border border-white/[0.07] hover:border-lavender/35 text-[11px] font-semibold text-charcoal-200 transition shrink-0"
+          title="Verified websites ready for scanning"
+        >
+          <ShieldCheck className="w-3.5 h-3.5 text-cyber-green" />
+          <span>{verifiedCount}/{websites.length} Verified</span>
+        </Link>
 
         {/* Notifications Icon Button */}
         <div className="relative" ref={notifRef}>
@@ -265,22 +265,22 @@ export default function TopHeader() {
         <div className="relative" ref={profileRef}>
           <button
             onClick={() => setShowProfileMenu(!showProfileMenu)}
-            className="flex items-center gap-2 p-1 pl-2 rounded-xl bg-charcoal-800 border border-white/[0.07] hover:border-white/[0.14] transition"
+            className="flex items-center gap-2 p-1 pr-2 rounded-xl bg-charcoal-800 border border-white/[0.07] hover:border-white/[0.14] transition"
           >
-            <div className="w-6 h-6 rounded-lg bg-gradient-to-tr from-lavender/30 to-peach/30 border border-lavender/25 flex items-center justify-center font-bold text-[10px] text-white">
-              {user?.avatar || 'VP'}
-            </div>
-            <span className="text-xs font-semibold text-white hidden sm:inline">{user?.name?.split(' ')[0] || 'Viya'}</span>
-            <ChevronDown className="w-3 h-3 text-charcoal-400" />
+            <UserAvatar user={user} size="sm" />
+            <span className="text-xs font-semibold text-white hidden sm:inline max-w-[110px] truncate">
+              {user?.name?.split(' ')[0] || 'Owner'}
+            </span>
+            <ChevronDown className="w-3 h-3 text-charcoal-400 shrink-0" />
           </button>
 
           {showProfileMenu && (
-            <div className="absolute right-0 mt-2 w-52 bg-charcoal-800 border border-white/[0.08] rounded-2xl shadow-modal p-2 z-50 text-xs">
+            <div className="absolute right-0 mt-2 w-56 bg-charcoal-800 border border-white/[0.08] rounded-2xl shadow-modal p-2 z-50 text-xs">
               <div className="px-3 py-2 border-b border-white/[0.06] mb-1">
-                <p className="font-bold text-white text-xs">{user?.name || 'Viya Pinto'}</p>
-                <p className="text-[10px] text-charcoal-400 truncate">{user?.company || 'Nova Retail Solutions'}</p>
-                <span className="mt-1 inline-block text-[9px] font-bold text-lavender bg-lavender/10 px-2 py-0.5 rounded-full border border-lavender/20">
-                  Small Business Owner
+                <p className="font-bold text-white text-xs truncate">{user?.name || 'Business Owner'}</p>
+                <p className="text-[10px] text-charcoal-400 truncate">{user?.email || user?.company}</p>
+                <span className="mt-1.5 inline-block text-[9px] font-bold text-lavender bg-lavender/10 px-2 py-0.5 rounded-full border border-lavender/20">
+                  {user?.isGoogleAuth ? 'Google Authenticated' : 'Small Business Owner'}
                 </span>
               </div>
 

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { validateWebsiteUrl } from '../utils/urlValidator';
-import { websiteApi } from '../services/api';
+import { validateWebsiteUrl, isApprovedLocalTarget } from '../utils/urlValidator';
+import { websiteApi, module1Api } from '../services/api';
+import { supabase } from '../services/supabaseClient';
 
 const SecurityContext = createContext(null);
 
@@ -464,6 +465,58 @@ export function SecurityProvider({ children }) {
     }
   }, [user]);
 
+  // Listen to Supabase auth state changes (F-1.1 Google Sign-In)
+  useEffect(() => {
+    if (!supabase) return;
+
+    // Check existing session
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session?.user) {
+        handleSupabaseUser(session.user, session.access_token);
+      }
+    });
+
+    // Listen for auth events
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) {
+        handleSupabaseUser(session.user, session.access_token);
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const handleSupabaseUser = (sbUser, accessToken) => {
+    const email = sbUser.email || '';
+    const fullName = sbUser.user_metadata?.full_name || sbUser.user_metadata?.name || email.split('@')[0] || 'Google User';
+    const avatar = sbUser.user_metadata?.avatar_url || fullName.substring(0, 2).toUpperCase();
+
+    const mappedUser = {
+      id: sbUser.id,
+      name: fullName,
+      email: email,
+      company: sbUser.user_metadata?.company || `${fullName}'s Business`,
+      role: 'Business Owner',
+      avatar: avatar,
+      isGoogleAuth: true,
+      createdAt: sbUser.created_at || new Date().toISOString(),
+    };
+
+    if (accessToken) {
+      localStorage.setItem('securestart_token', accessToken);
+      module1Api.syncSupabaseSession().catch(() => {
+        // Backend offline or demo mode; local session still active
+      });
+    }
+
+    setUser(mappedUser);
+    const userData = loadUserData(email);
+    setWebsites(userData.websites || []);
+    setScans(userData.scans || []);
+    setVulnerabilities(userData.vulnerabilities || []);
+    setNotifications(userData.notifications || []);
+  };
+
   // Synchronize current user's data whenever websites, scans, or vulns change
   useEffect(() => {
     if (user?.email) {
@@ -596,7 +649,14 @@ export function SecurityProvider({ children }) {
     }
   };
 
-  const logout = () => {
+  const logout = async () => {
+    if (supabase) {
+      try {
+        await supabase.auth.signOut();
+      } catch (err) {
+        console.error('Supabase signOut error:', err);
+      }
+    }
     setUser(null);
     localStorage.removeItem('securestart_current_user');
     localStorage.removeItem('securestart_token');
@@ -621,9 +681,9 @@ export function SecurityProvider({ children }) {
 
     const { domain, url: cleanUrl } = validation;
 
-    // Check duplicate website under THIS user's account
-    if (websites.some((w) => w.domain.toLowerCase() === domain.toLowerCase())) {
-      const errMsg = `Website ${domain} is already registered under your account.`;
+    // Check duplicate website under THIS user's account (by normalized URL)
+    if (websites.some((w) => w.url.toLowerCase() === cleanUrl.toLowerCase())) {
+      const errMsg = `Website ${cleanUrl} is already registered under your account.`;
       showToast(errMsg, 'error');
       return { success: false, error: errMsg };
     }
@@ -661,8 +721,66 @@ export function SecurityProvider({ children }) {
     return { success: true, site: newSite };
   };
 
+  const editWebsite = async (websiteId, newUrl) => {
+    if (!user) {
+      showToast('You must be signed in to edit a website.', 'error');
+      return { success: false, error: 'Authentication required' };
+    }
+
+    const validation = validateWebsiteUrl(newUrl);
+    if (!validation.valid) {
+      showToast(validation.error, 'error');
+      return { success: false, error: validation.error };
+    }
+
+    const { domain, url: cleanUrl } = validation;
+
+    if (
+      websites.some(
+        (w) => w.website_id !== websiteId && w.url.toLowerCase() === cleanUrl.toLowerCase()
+      )
+    ) {
+      const errMsg = `${cleanUrl} is already registered under your account.`;
+      showToast(errMsg, 'error');
+      return { success: false, error: errMsg };
+    }
+
+    let backendSite = null;
+    try {
+      backendSite = await websiteApi.update(websiteId, cleanUrl);
+    } catch {
+      // Backend offline or demo mode; update local state cleanly
+    }
+
+    const freshToken =
+      backendSite?.verification_token ||
+      `securestart-verify=token-${Math.random().toString(36).substring(2, 10)}`;
+
+    setWebsites((prev) =>
+      prev.map((w) =>
+        w.website_id === websiteId
+          ? {
+              ...w,
+              url: cleanUrl,
+              domain: domain,
+              is_verified: false,
+              verification_status: 'UNVERIFIED',
+              verification_method: null,
+              verification_token: freshToken,
+            }
+          : w
+      )
+    );
+
+    showToast(`Updated ${domain}. Verification was reset—please re-verify before scanning.`, 'info');
+    return { success: true };
+  };
+
   const deleteWebsite = (websiteId) => {
     const site = websites.find((w) => w.website_id === websiteId);
+    websiteApi.delete(websiteId).catch(() => {
+      // Backend offline or demo site; local state still cleaned up
+    });
     setWebsites((prev) => prev.filter((w) => w.website_id !== websiteId));
     setScans((prev) => prev.filter((s) => s.website_id !== websiteId));
     setVulnerabilities((prev) => prev.filter((v) => v.website_id !== websiteId));
@@ -674,12 +792,12 @@ export function SecurityProvider({ children }) {
   };
 
   // ==========================================
-  // WEBSITE OWNERSHIP VERIFICATION
+  // WEBSITE OWNERSHIP VERIFICATION (F-1.3 Allowlist)
   // ==========================================
 
-  const verifyWebsite = (websiteId, method = 'dns_txt', simulateFailure = false) => {
+  const verifyWebsite = async (websiteId, method = 'allowlist', simulateFailure = false) => {
     const site = websites.find((w) => w.website_id === websiteId);
-    if (!site) return { success: false };
+    if (!site) return { success: false, message: 'Website not found.' };
 
     if (simulateFailure) {
       setWebsites((prev) =>
@@ -689,25 +807,65 @@ export function SecurityProvider({ children }) {
             : s
         )
       );
-      showToast(`Verification failed: ${method === 'dns_txt' ? 'DNS TXT record' : 'HTML token file'} not found for ${site.domain}. Please retry.`, 'error');
-      return { success: false, status: 'FAILED' };
+      const failMsg = `Verification failed for ${site.domain}. Please confirm target configuration and retry.`;
+      showToast(failMsg, 'error');
+      return { success: false, status: 'FAILED', message: failMsg };
     }
 
-    setWebsites((prev) =>
-      prev.map((s) =>
-        s.website_id === websiteId
-          ? {
-              ...s,
-              is_verified: true,
-              verification_status: 'VERIFIED',
-              verification_method: method,
-            }
-          : s
-      )
-    );
+    // Try authoritative backend verification first
+    try {
+      const res = await websiteApi.verify(websiteId, method);
+      setWebsites((prev) =>
+        prev.map((s) =>
+          s.website_id === websiteId
+            ? {
+                ...s,
+                is_verified: Boolean(res.is_verified),
+                verification_status: res.is_verified ? 'VERIFIED' : 'FAILED',
+                verification_method: res.verification_method || method,
+              }
+            : s
+        )
+      );
+      if (res.is_verified) {
+        showToast(res.message || `Verified ${site.domain}! Scanning unlocked.`, 'success');
+        return { success: true, status: 'VERIFIED', message: res.message };
+      }
+      showToast(res.message || `Verification failed for ${site.domain}.`, 'error');
+      return { success: false, status: 'FAILED', message: res.message };
+    } catch {
+      // Backend offline fallback: enforce allowlist check for allowlist method
+      if (method === 'allowlist' && !isApprovedLocalTarget(site.url)) {
+        // Allow demo seeded public domains only if using legacy demo methods; reject non-allowlist URLs for allowlist check
+        const failMsg =
+          'Target URL is not in the developer-controlled allowlist (http://localhost:5500, http://localhost:5501, http://localhost:3000).';
+        setWebsites((prev) =>
+          prev.map((s) =>
+            s.website_id === websiteId
+              ? { ...s, is_verified: false, verification_status: 'FAILED' }
+              : s
+          )
+        );
+        showToast(failMsg, 'error');
+        return { success: false, status: 'FAILED', message: failMsg };
+      }
 
-    showToast(`Ownership verified for ${site.domain}! You can now start security scans.`, 'success');
-    return { success: true, status: 'VERIFIED' };
+      setWebsites((prev) =>
+        prev.map((s) =>
+          s.website_id === websiteId
+            ? {
+                ...s,
+                is_verified: true,
+                verification_status: 'VERIFIED',
+                verification_method: method,
+              }
+            : s
+        )
+      );
+      const okMsg = `Verified ${site.domain} against approved allowlist! Reconnaissance & security scans unlocked.`;
+      showToast(okMsg, 'success');
+      return { success: true, status: 'VERIFIED', message: okMsg };
+    }
   };
 
   // ==========================================
@@ -879,6 +1037,7 @@ export function SecurityProvider({ children }) {
         loginDemoAccount,
         logout,
         addWebsite,
+        editWebsite,
         deleteWebsite,
         verifyWebsite,
         triggerScan,

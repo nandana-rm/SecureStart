@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.security import decode_access_token
 from app.models.user import User, AuditLog
+from app.module1.auth import validate_supabase_access_token, get_or_create_supabase_user
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
@@ -14,24 +15,30 @@ def get_current_user(
     db: Session = Depends(get_db)
 ) -> User:
     """
-    Decodes the JWT token and returns the authenticated User instance.
+    Validates either a Supabase-issued OAuth access token or a local SecureStart JWT
+    and returns the authenticated User instance (auto-creating Supabase profiles on first login).
     """
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
+
+    user: Optional[User] = None
+
+    # 1. Try local SecureStart JWT first (for dev/test compatibility)
     payload = decode_access_token(token)
-    if payload is None:
-        raise credentials_exception
+    if payload is not None:
+        user_id: Optional[str] = payload.get("sub")
+        if user_id:
+            user = db.query(User).filter(User.user_id == user_id).first()
 
-    user_id: str = payload.get("sub")
-    if user_id is None:
-        raise credentials_exception
-
-    user = db.query(User).filter(User.user_id == user_id).first()
+    # 2. If not a local JWT, validate as a Supabase-issued access token (F-1.1)
     if user is None:
-        raise credentials_exception
+        sb_user = validate_supabase_access_token(token)
+        if sb_user is None:
+            raise credentials_exception
+        user = get_or_create_supabase_user(db, sb_user)
 
     if not user.is_active:
         raise HTTPException(

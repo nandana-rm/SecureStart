@@ -9,6 +9,7 @@ from app.models.website import Website
 from app.models.scan import Scan
 from app.schemas.website import (
     WebsiteCreate,
+    WebsiteUpdate,
     WebsiteResponse,
     WebsiteVerifyRequest,
     WebsiteVerifyResponse,
@@ -21,6 +22,39 @@ from app.modules.core_auth.verifier import (
 router = APIRouter(prefix="/websites", tags=["Websites"])
 
 
+def _extract_domain_label(normalized_url: str) -> str:
+    """
+    Extracts host[:port] so distinct local services (e.g., localhost:5500 vs localhost:5501)
+    remain clearly distinguishable across the dashboard and database.
+    """
+    parsed = urlparse(normalized_url)
+    host = (parsed.hostname or "").lower()
+    if parsed.port:
+        return f"{host}:{parsed.port}"
+    return host
+
+
+def _build_website_response(site: Website, db: Session) -> WebsiteResponse:
+    latest_scan = (
+        db.query(Scan)
+        .filter(Scan.website_id == site.website_id, Scan.status == "COMPLETED")
+        .order_by(Scan.completed_at.desc())
+        .first()
+    )
+    return WebsiteResponse(
+        website_id=site.website_id,
+        user_id=site.user_id,
+        url=site.url,
+        domain=site.domain,
+        verification_token=site.verification_token,
+        verification_method=site.verification_method,
+        is_verified=site.is_verified,
+        created_at=site.created_at,
+        latest_score=latest_scan.security_score if latest_scan else None,
+        last_scanned_at=latest_scan.completed_at if latest_scan else None,
+    )
+
+
 @router.post("/", response_model=WebsiteResponse, status_code=status.HTTP_201_CREATED)
 def register_website(
     website_in: WebsiteCreate,
@@ -31,18 +65,16 @@ def register_website(
     Registers a new target website for the authenticated user and generates
     a unique verification token.
     """
-    parsed = urlparse(website_in.url)
-    domain = parsed.hostname.lower()
+    domain = _extract_domain_label(website_in.url)
 
-    # Check if this user already registered this exact website
     existing = db.query(Website).filter(
         Website.user_id == current_user.user_id,
-        Website.domain == domain
+        Website.url == website_in.url
     ).first()
     if existing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"You have already registered {domain}. Check your dashboard."
+            detail=f"You have already registered {website_in.url}. Check your dashboard."
         )
 
     token = generate_verification_token()
@@ -61,7 +93,7 @@ def register_website(
         db=db,
         action="WEBSITE_REGISTER",
         user_id=current_user.user_id,
-        details={"website_id": website.website_id, "domain": domain}
+        details={"website_id": website.website_id, "url": website.url, "domain": domain}
     )
 
     return website
@@ -76,30 +108,13 @@ def list_user_websites(
     Lists all websites registered by the authenticated user, annotated with
     latest security score and scan timestamp.
     """
-    websites = db.query(Website).filter(Website.user_id == current_user.user_id).all()
-    results = []
-    for site in websites:
-        # Find latest completed scan
-        latest_scan = (
-            db.query(Scan)
-            .filter(Scan.website_id == site.website_id, Scan.status == "COMPLETED")
-            .order_by(Scan.completed_at.desc())
-            .first()
-        )
-        site_dict = {
-            "website_id": site.website_id,
-            "user_id": site.user_id,
-            "url": site.url,
-            "domain": site.domain,
-            "verification_token": site.verification_token,
-            "verification_method": site.verification_method,
-            "is_verified": site.is_verified,
-            "created_at": site.created_at,
-            "latest_score": latest_scan.security_score if latest_scan else None,
-            "last_scanned_at": latest_scan.completed_at if latest_scan else None,
-        }
-        results.append(WebsiteResponse(**site_dict))
-    return results
+    websites = (
+        db.query(Website)
+        .filter(Website.user_id == current_user.user_id)
+        .order_by(Website.created_at.desc())
+        .all()
+    )
+    return [_build_website_response(site, db) for site in websites]
 
 
 @router.get("/{website_id}", response_model=WebsiteResponse)
@@ -118,25 +133,58 @@ def get_website_detail(
     if site.user_id != current_user.user_id and current_user.role != "admin":
         raise HTTPException(status_code=403, detail="Not authorized to view this website")
 
-    latest_scan = (
-        db.query(Scan)
-        .filter(Scan.website_id == site.website_id, Scan.status == "COMPLETED")
-        .order_by(Scan.completed_at.desc())
-        .first()
+    return _build_website_response(site, db)
+
+
+@router.put("/{website_id}", response_model=WebsiteResponse)
+def update_website(
+    website_id: str,
+    website_in: WebsiteUpdate,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Updates a registered website URL (PRD F-1.2).
+    Resets verification status and generates a fresh verification token so allowlist
+    verification must be re-confirmed before scanning.
+    """
+    site = db.query(Website).filter(Website.website_id == website_id).first()
+    if not site:
+        raise HTTPException(status_code=404, detail="Website not found")
+
+    if site.user_id != current_user.user_id and current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Not authorized to edit this website")
+
+    duplicate = db.query(Website).filter(
+        Website.user_id == site.user_id,
+        Website.url == website_in.url,
+        Website.website_id != website_id,
+    ).first()
+    if duplicate:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"{website_in.url} is already registered under your account."
+        )
+
+    new_domain = _extract_domain_label(website_in.url)
+    old_url = site.url
+
+    site.url = website_in.url
+    site.domain = new_domain
+    site.is_verified = False
+    site.verification_method = None
+    site.verification_token = generate_verification_token()
+    db.commit()
+    db.refresh(site)
+
+    log_audit_event(
+        db=db,
+        action="WEBSITE_UPDATED",
+        user_id=current_user.user_id,
+        details={"website_id": site.website_id, "old_url": old_url, "new_url": site.url}
     )
 
-    return WebsiteResponse(
-        website_id=site.website_id,
-        user_id=site.user_id,
-        url=site.url,
-        domain=site.domain,
-        verification_token=site.verification_token,
-        verification_method=site.verification_method,
-        is_verified=site.is_verified,
-        created_at=site.created_at,
-        latest_score=latest_scan.security_score if latest_scan else None,
-        last_scanned_at=latest_scan.completed_at if latest_scan else None,
-    )
+    return _build_website_response(site, db)
 
 
 @router.delete("/{website_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -171,12 +219,13 @@ def delete_website(
 @router.post("/{website_id}/verify", response_model=WebsiteVerifyResponse)
 def verify_website(
     website_id: str,
-    verify_in: WebsiteVerifyRequest,
+    verify_in: WebsiteVerifyRequest = WebsiteVerifyRequest(),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """
-    Triggers domain ownership verification via DNS TXT record or HTML verification file.
+    Verifies a registered website against the developer-controlled local target allowlist
+    (PRD F-1.3), or reserved DNS TXT / HTML verification methods.
     """
     site = db.query(Website).filter(Website.website_id == website_id).first()
     if not site:
@@ -201,7 +250,7 @@ def verify_website(
             db=db,
             action="WEBSITE_VERIFIED",
             user_id=current_user.user_id,
-            details={"website_id": site.website_id, "method": verify_in.method}
+            details={"website_id": site.website_id, "url": site.url, "method": verify_in.method}
         )
 
     return WebsiteVerifyResponse(
@@ -219,11 +268,14 @@ def get_verification_file_content(
     db: Session = Depends(get_db),
 ):
     """
-    Returns the downloadable file content for Option B verification.
+    Returns the downloadable file content for reserved HTML file verification.
     """
     site = db.query(Website).filter(Website.website_id == website_id).first()
     if not site:
         raise HTTPException(status_code=404, detail="Website not found")
+
+    if site.user_id != current_user.user_id and current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Not authorized")
 
     content = f"securestart-verify={site.verification_token}\n"
     return Response(

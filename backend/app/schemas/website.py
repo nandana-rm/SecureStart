@@ -5,50 +5,75 @@ from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, Field, field_validator, ConfigDict
 from app.core.config import settings
+from app.modules.core_auth.verifier import normalize_target_url, is_allowlisted_local_target
 
 
 def validate_public_url(url: str) -> str:
     """
-    Validates that the provided URL uses http/https and does not resolve
-    to localhost, private (RFC 1918), loopback, or reserved IP ranges.
-    Bypassed during local development when settings.ALLOW_LOCAL_TARGETS is True.
+    Validates that the provided URL uses http/https, enforces the developer-controlled
+    local allowlist when ALLOW_LOCAL_TARGETS is True, and strictly rejects arbitrary
+    localhost ports, private (RFC 1918), loopback, link-local, and internal targets.
     """
-    parsed = urlparse(url)
-    if not parsed.scheme or parsed.scheme not in ("http", "https"):
+    parsed = urlparse(url.strip())
+    if not parsed.scheme or parsed.scheme.lower() not in ("http", "https"):
         raise ValueError("URL must include http:// or https:// scheme")
 
     hostname = parsed.hostname
     if not hostname:
         raise ValueError("Invalid URL: Missing hostname")
 
-    # Allow local targets (e.g. OWASP Juice Shop on http://localhost:3000) during dev
-    if settings.ALLOW_LOCAL_TARGETS:
-        return url
+    normalized = normalize_target_url(url)
 
-    # Lowercase hostname check for localhost
+    # Allow ONLY exact approved local targets when local targets are enabled (PRD F-1.3)
+    if settings.ALLOW_LOCAL_TARGETS and is_allowlisted_local_target(normalized):
+        return normalized
+
     hostname_lower = hostname.lower()
-    if hostname_lower in ("localhost", "127.0.0.1", "0.0.0.0", "::1"):
-        raise ValueError("Scanning localhost or loopback addresses is strictly prohibited.")
+    if hostname_lower in ("localhost", "127.0.0.1", "0.0.0.0", "::1") or hostname_lower.endswith(".localhost"):
+        raise ValueError(
+            "Arbitrary localhost addresses and unapproved ports are strictly prohibited. "
+            "Only approved targets (http://localhost:5500, http://localhost:5501, http://localhost:3000) are permitted."
+        )
+
+    private_tlds = (".local", ".internal", ".lan", ".home", ".test", ".invalid", ".onion")
+    if hostname_lower.endswith(private_tlds):
+        raise ValueError("Internal or local network domains are strictly prohibited.")
+
+    # Direct IP address check (covers IPv4/IPv6 private, loopback, link-local, reserved)
+    try:
+        ip = ipaddress.ip_address(hostname_lower)
+        if ip.is_private or ip.is_loopback or ip.is_reserved or ip.is_link_local or ip.is_unspecified:
+            raise ValueError(f"Target IP ({hostname_lower}) belongs to a private or reserved range, which is prohibited.")
+    except ValueError as exc:
+        if "prohibited" in str(exc):
+            raise
 
     # Try resolving hostname to check for private or reserved IPs
     try:
         ip_str = socket.gethostbyname(hostname)
         ip = ipaddress.ip_address(ip_str)
-        if ip.is_private or ip.is_loopback or ip.is_reserved or ip.is_link_local:
+        if ip.is_private or ip.is_loopback or ip.is_reserved or ip.is_link_local or ip.is_unspecified:
             raise ValueError(f"Target resolves to a private or reserved network IP ({ip_str}), which is prohibited.")
     except socket.gaierror:
-        # If hostname cannot be resolved at registration, we still enforce proper syntax
         pass
 
-    return url
+    return normalized
 
 
 class WebsiteCreate(BaseModel):
-    url: str = Field(..., max_length=500, description="Target website URL (e.g. https://example.com)")
+    url: str = Field(..., max_length=500, description="Target website URL (e.g. http://localhost:5500)")
 
     @field_validator("url")
     def validate_url(cls, v: str) -> str:
-        return validate_public_url(v.strip())
+        return validate_public_url(v)
+
+
+class WebsiteUpdate(BaseModel):
+    url: str = Field(..., max_length=500, description="Updated target website URL")
+
+    @field_validator("url")
+    def validate_url(cls, v: str) -> str:
+        return validate_public_url(v)
 
 
 class WebsiteResponse(BaseModel):
@@ -67,7 +92,11 @@ class WebsiteResponse(BaseModel):
 
 
 class WebsiteVerifyRequest(BaseModel):
-    method: str = Field(..., pattern="^(dns_txt|html_file)$", description="Verification method: dns_txt or html_file")
+    method: str = Field(
+        default="allowlist",
+        pattern="^(allowlist|dns_txt|html_file)$",
+        description="Verification method: allowlist (prototype), dns_txt or html_file (reserved)"
+    )
 
 
 class WebsiteVerifyResponse(BaseModel):

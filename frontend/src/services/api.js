@@ -79,8 +79,14 @@ export const websiteApi = {
   list: () => apiRequest('/websites/'),
   get: (id) => apiRequest(`/websites/${id}`),
   create: (url) => apiRequest('/websites/', { method: 'POST', body: JSON.stringify({ url }) }),
+  update: (id, url) => apiRequest(`/websites/${id}`, { method: 'PUT', body: JSON.stringify({ url }) }),
   delete: (id) => apiRequest(`/websites/${id}`, { method: 'DELETE' }),
-  verify: (id, method) => apiRequest(`/websites/${id}/verify`, { method: 'POST', body: JSON.stringify({ method }) }),
+  verify: (id, method = 'allowlist') =>
+    apiRequest(`/websites/${id}/verify`, { method: 'POST', body: JSON.stringify({ method }) }),
+};
+
+export const module1Api = {
+  syncSupabaseSession: () => apiRequest('/module1/auth/session', { method: 'POST' }),
 };
 
 export const scanApi = {
