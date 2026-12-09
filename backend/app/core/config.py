@@ -39,6 +39,7 @@ class Settings(BaseSettings):
     # OWASP ZAP (Module 2)
     ZAP_PROXY_URL: str = "http://localhost:8080"
     ZAP_API_KEY: str = ""
+    ZAP_TARGET_HOST_REWRITE: str = "host.docker.internal"
 
     # AI Service (Module 3)
     GEMINI_API_KEY: str = ""

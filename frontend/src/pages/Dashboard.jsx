@@ -49,6 +49,8 @@ export default function Dashboard() {
     vulnerabilities,
     activeWebsiteId,
     setActiveWebsiteId,
+    apiLoading,
+    apiError,
   } = useSecurity();
 
   const [timeRange, setTimeRange] = useState('30D');
@@ -84,51 +86,53 @@ export default function Dashboard() {
   let scoreRating = 'Not Scanned';
 
   if (!isAllSelected && focusedSite) {
-    displayScore = focusedSite.latest_score;
-    scoreRating = focusedSite.rating || 'Not Scanned';
+    displayScore = focusedSite.latest_score ?? null;
+    scoreRating =
+      displayScore !== null
+        ? focusedSite.rating
+        : filteredScans.some((s) => String(s.status).toUpperCase() === 'COMPLETED')
+        ? 'ZAP Scanned (Sprint 2 Score Pending)'
+        : 'Not Scanned';
   } else if (isAllSelected && websites.length > 0) {
-    const scannedSites = websites.filter((w) => w.latest_score !== null);
+    const scannedSites = websites.filter((w) => w.latest_score !== null && w.latest_score !== undefined);
     if (scannedSites.length > 0) {
       const avg = Math.round(
         scannedSites.reduce((acc, s) => acc + s.latest_score, 0) / scannedSites.length
       );
       displayScore = avg;
       scoreRating = avg >= 80 ? 'Good' : avg >= 50 ? 'Needs Attention' : 'At Risk';
+    } else if (filteredScans.some((s) => String(s.status).toUpperCase() === 'COMPLETED')) {
+      scoreRating = 'ZAP Scanned (Sprint 2 Score Pending)';
     }
   }
 
-  const isScanned = displayScore !== null;
+  const isScanned =
+    displayScore !== null ||
+    filteredScans.some((s) => String(s.status).toUpperCase() === 'COMPLETED');
 
   const totalCritical = filteredVulns.filter((v) => v.severity === 'Critical').length;
   const totalHigh = filteredVulns.filter((v) => v.severity === 'High').length;
   const totalMedium = filteredVulns.filter((v) => v.severity === 'Medium').length;
   const totalLow = filteredVulns.filter((v) => v.severity === 'Low').length;
+  const totalInfo = filteredVulns.filter((v) => v.severity === 'Informational').length;
   const totalFindings = filteredVulns.length;
 
-  const scoreTrendData =
-    filteredScans.length > 0
-      ? [
-          { date: 'Nov 04', score: 58 },
-          { date: 'Nov 09', score: 62 },
-          { date: 'Nov 14', score: 65 },
-          { date: 'Nov 19', score: 71 },
-          { date: 'Nov 23', score: displayScore || 78 },
-        ]
-      : [];
+  // Real scan score trajectory (only populated when completed scans carry Sprint 2 scores)
+  const scoreTrendData = filteredScans
+    .filter((s) => String(s.status).toUpperCase() === 'COMPLETED' && s.security_score !== null && s.security_score !== undefined)
+    .slice()
+    .reverse()
+    .map((s) => ({
+      date: new Date(s.completed_at || s.started_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      score: s.security_score,
+    }));
 
-  const shieldAreas = isScanned
-    ? [
-        { name: 'Private Files & Secrets', count: totalCritical > 0 ? 1 : 0, color: '#F43F5E', note: 'Exposed /.env or backup files' },
-        { name: 'Transport & SSL/TLS', count: totalHigh > 0 ? 2 : 0, color: '#FF9B70', note: 'HTTPS enforcement & HSTS' },
-        { name: 'Security Headers', count: totalMedium > 0 ? 2 : 0, color: '#A5A8FF', note: 'CSP & X-Frame-Options policies' },
-        { name: 'Session & Cookies', count: totalLow > 0 ? 1 : 0, color: '#C084FC', note: 'HttpOnly & SameSite attributes' },
-      ]
-    : [
-        { name: 'Private Files & Secrets', count: 0, color: '#525466', note: 'Awaiting scan assessment' },
-        { name: 'Transport & SSL/TLS', count: 0, color: '#525466', note: 'Awaiting scan assessment' },
-        { name: 'Security Headers', count: 0, color: '#525466', note: 'Awaiting scan assessment' },
-        { name: 'Session & Cookies', count: 0, color: '#525466', note: 'Awaiting scan assessment' },
-      ];
+  const shieldAreas = [
+    { name: 'High Severity Alerts', count: totalCritical + totalHigh, color: '#F43F5E', note: 'Critical & High ZAP findings' },
+    { name: 'Medium Risk Policies', count: totalMedium, color: '#FF9B70', note: 'Missing CSP / framing protections' },
+    { name: 'Low Risk Disclosures', count: totalLow, color: '#A5A8FF', note: 'Cookie flags & banner disclosures' },
+    { name: 'Informational Signals', count: totalInfo, color: '#C084FC', note: 'Technology & passive notices' },
+  ];
 
   const displayedThreats = filteredVulns.filter((v) => {
     const matchesSeverity = severityFilter === 'ALL' || v.severity === severityFilter;
@@ -173,6 +177,16 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-5 animate-fade-in">
+      {apiError && (
+        <div className="linear-card p-3.5 border border-cyber-red/30 bg-cyber-red/10 text-xs text-cyber-red flex items-center justify-between gap-2">
+          <span>Backend API Unavailable: {apiError}</span>
+        </div>
+      )}
+      {apiLoading && websites.length === 0 && (
+        <div className="linear-card p-4 text-xs text-charcoal-300">
+          Loading workspace data from FastAPI...
+        </div>
+      )}
       {/* ===================================================================== */}
       {/* 1. COMMAND COCKPIT HERO + LIFECYCLE PIPELINE + QUICK SITE SWITCHER    */}
       {/* ===================================================================== */}
@@ -366,9 +380,9 @@ export default function Dashboard() {
                     {isAllSelected ? 'Fleet Health Posture' : `${focusedSite?.domain} Posture`}
                   </span>
                 </div>
-                {isScanned && (
+                {isScanned && filteredScans[0]?.scan_id && (
                   <Link
-                    to={`/scans/${filteredScans[0]?.scan_id || 'scan-shopnova-latest'}`}
+                    to={`/scans/${filteredScans[0].scan_id}`}
                     className="text-[11px] font-semibold text-lavender hover:underline inline-flex items-center gap-1"
                   >
                     Full Audit <ArrowUpRight className="w-3.5 h-3.5" />
@@ -433,7 +447,7 @@ export default function Dashboard() {
                 </div>
               </div>
 
-              {filteredScans.length > 0 ? (
+              {scoreTrendData.length > 0 ? (
                 <div className="h-48 sm:h-52 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={scoreTrendData} margin={{ top: 8, right: 8, left: -24, bottom: 0 }}>
@@ -444,7 +458,7 @@ export default function Dashboard() {
                         </linearGradient>
                       </defs>
                       <XAxis dataKey="date" stroke="#525466" fontSize={11} tickLine={false} />
-                      <YAxis domain={[40, 100]} stroke="#525466" fontSize={11} tickLine={false} />
+                      <YAxis domain={[0, 100]} stroke="#525466" fontSize={11} tickLine={false} />
                       <Tooltip
                         contentStyle={{
                           backgroundColor: '#15161c',
@@ -470,9 +484,15 @@ export default function Dashboard() {
               ) : (
                 <div className="h-48 rounded-xl border border-dashed border-white/[0.08] flex flex-col items-center justify-center p-6 text-center">
                   <TrendingUp className="w-6 h-6 text-lavender mb-2" />
-                  <p className="text-xs font-bold text-white">No Scan History Yet</p>
+                  <p className="text-xs font-bold text-white">
+                    {filteredScans.length > 0
+                      ? `${filteredScans.length} Live Scan${filteredScans.length === 1 ? '' : 's'} Recorded`
+                      : 'No Scan History Yet'}
+                  </p>
                   <p className="text-[11px] text-charcoal-400 mt-1 max-w-sm">
-                    Verify the target URL and run your first security scan to visualize score trends.
+                    {filteredScans.length > 0
+                      ? 'OWASP ZAP spider & passive findings are active. Score trajectory plotting activates in Sprint 2 when weighted scoring is connected.'
+                      : 'Verify an approved target and run your first OWASP ZAP scan to view live results.'}
                   </p>
                 </div>
               )}
@@ -712,7 +732,7 @@ export default function Dashboard() {
                   <AiInsightsCard
                     website={focusedSite}
                     findingsCount={totalFindings}
-                    scanId={filteredScans[0]?.scan_id || 'scan-shopnova-latest'}
+                    scanId={filteredScans[0]?.scan_id || ''}
                   />
                 </div>
               ) : (
@@ -851,10 +871,10 @@ export default function Dashboard() {
                           </td>
                           <td className="py-3 text-right pr-1">
                             <Link
-                              to={`/scans/${vuln.scan_id || 'scan-shopnova-latest'}`}
+                              to={`/scans/${vuln.scan_id}`}
                               className="inline-flex items-center gap-1 text-xs font-semibold text-lavender hover:underline"
                             >
-                              Fix Guide <ArrowUpRight className="w-3 h-3" />
+                              Inspect <ArrowUpRight className="w-3 h-3" />
                             </Link>
                           </td>
                         </tr>
@@ -880,10 +900,10 @@ export default function Dashboard() {
                           {vuln.affected_url}
                         </span>
                         <Link
-                          to={`/scans/${vuln.scan_id || 'scan-shopnova-latest'}`}
+                          to={`/scans/${vuln.scan_id}`}
                           className="text-lavender font-semibold inline-flex items-center gap-1 shrink-0"
                         >
-                          Fix Guide <ArrowUpRight className="w-3 h-3" />
+                          Inspect <ArrowUpRight className="w-3 h-3" />
                         </Link>
                       </div>
                     </div>

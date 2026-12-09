@@ -91,6 +91,12 @@ export const module1Api = {
 
 export const scanApi = {
   trigger: (website_id) => apiRequest('/scans/', { method: 'POST', body: JSON.stringify({ website_id }) }),
+  triggerUrl: (target_url) => apiRequest('/scans/', { method: 'POST', body: JSON.stringify({ target_url }) }),
   get: (scan_id) => apiRequest(`/scans/${scan_id}`),
   list: () => apiRequest('/scans/'),
+};
+
+export const module2Api = {
+  status: () => apiRequest('/module2/status'),
+  zapHealth: () => apiRequest('/module2/zap-health'),
 };

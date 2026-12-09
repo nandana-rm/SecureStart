@@ -7,42 +7,47 @@ import { Shield, Lock, FileSearch, Globe, AlertTriangle } from 'lucide-react';
  * Displays security categories orbiting around the core assessment target.
  */
 export default function ThreatTacticsOrbital({ findings = [] }) {
+  const highCount = findings.filter((f) => f.severity === 'Critical' || f.severity === 'High').length;
+  const mediumCount = findings.filter((f) => f.severity === 'Medium').length;
+  const lowCount = findings.filter((f) => f.severity === 'Low').length;
+  const infoCount = findings.filter((f) => f.severity === 'Informational').length;
+
   const categories = [
     {
-      name: 'Sensitive Files',
-      count: findings.filter((f) => f.category?.includes('Configuration') || f.name?.includes('Sensitive')).length || 1,
-      severity: 'Critical',
+      name: 'High / Critical',
+      count: highCount,
+      severity: 'High',
       color: '#F43F5E',
       ringRadius: 75,
       angle: 45,
     },
     {
-      name: 'Certificates & TLS',
-      count: findings.filter((f) => f.category?.includes('Cryptographic') || f.name?.includes('SSL')).length || 2,
-      severity: 'High',
+      name: 'Medium',
+      count: mediumCount,
+      severity: 'Medium',
       color: '#FF9B70',
       ringRadius: 55,
       angle: 155,
     },
     {
-      name: 'Browser Headers',
-      count: findings.filter((f) => f.category?.includes('Security Misconfiguration') || f.name?.includes('HSTS')).length || 2,
-      severity: 'Medium',
+      name: 'Low',
+      count: lowCount,
+      severity: 'Low',
       color: '#A5A8FF',
       ringRadius: 70,
       angle: 265,
     },
     {
-      name: 'Cookie Security',
-      count: findings.filter((f) => f.category?.includes('Identification') || f.name?.includes('Cookie')).length || 1,
-      severity: 'Low',
+      name: 'Informational',
+      count: infoCount,
+      severity: 'Informational',
       color: '#C084FC',
       ringRadius: 40,
       angle: 320,
     },
   ];
 
-  const totalCount = findings.length || 6;
+  const totalCount = findings.length;
 
   return (
     <div className="flex flex-col items-center justify-between h-full select-none">
@@ -96,16 +101,16 @@ export default function ThreatTacticsOrbital({ findings = [] }) {
       {/* Bottom Category Legend */}
       <div className="w-full pt-3 border-t border-white/[0.06] flex items-center justify-around text-[10px] font-medium text-charcoal-400">
         <span className="flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#F43F5E]"></span> Sensitive
+          <span className="w-1.5 h-1.5 rounded-full bg-[#F43F5E]"></span> High
         </span>
         <span className="flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#FF9B70]"></span> SSL/TLS
+          <span className="w-1.5 h-1.5 rounded-full bg-[#FF9B70]"></span> Medium
         </span>
         <span className="flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#A5A8FF]"></span> Headers
+          <span className="w-1.5 h-1.5 rounded-full bg-[#A5A8FF]"></span> Low
         </span>
         <span className="flex items-center gap-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#C084FC]"></span> Cookies
+          <span className="w-1.5 h-1.5 rounded-full bg-[#C084FC]"></span> Info
         </span>
       </div>
     </div>

@@ -194,13 +194,17 @@ def normalize_finding(
     - SQLAlchemy models & Pydantic schemas (Vulnerability, VulnerabilityBase)
     - Generic third-party scanner payloads (title, target, priority, etc.)
 
-    Standardized Output Schema:
+    Standardized Output Schema (extensible for Sprint 2 custom checks):
     {
+        "finding_id": str,
         "name": str,
         "affected_url": str,
         "severity": str,
         "category": str,
         "description": Optional[str],
+        "confidence": Optional[str],
+        "solution": Optional[str],
+        "suggested_solution": Optional[str],
         "evidence": Optional[str],
         "source": str,
         "vuln_id": Optional[str],
@@ -229,16 +233,21 @@ def normalize_finding(
             return None
         target = default_url or "N/A"
         category = "General Security Finding"
+        fp = generate_finding_fingerprint(title, target, category)
         return {
+            "finding_id": fp,
             "name": title,
             "affected_url": target,
             "severity": "Unknown",
             "category": category,
             "description": None,
+            "confidence": None,
+            "solution": None,
+            "suggested_solution": None,
             "evidence": None,
             "source": "CUSTOM",
             "vuln_id": None,
-            "fingerprint_hash": generate_finding_fingerprint(title, target, category),
+            "fingerprint_hash": fp,
         }
 
     # If input is a dictionary, an empty dict contains no finding data
@@ -301,9 +310,15 @@ def normalize_finding(
         default="A05:2021-Security Misconfiguration",
     )
 
-    # 5. Extract Optional Description & Evidence
+    # 5. Extract Optional Description, Confidence, Solution & Evidence
     description = _extract_first_present(
         raw_finding, ["description", "desc", "summary", "details", "other"], default=None
+    )
+    confidence = _extract_first_present(
+        raw_finding, ["confidence", "conf"], default=None
+    )
+    solution = _extract_first_present(
+        raw_finding, ["solution", "suggested_solution", "remediation", "fix"], default=None
     )
     evidence = _extract_first_present(
         raw_finding, ["evidence", "proof", "payload", "detail", "attack"], default=None
@@ -348,11 +363,15 @@ def normalize_finding(
         fingerprint_hash = str(fingerprint_hash).strip()
 
     return {
+        "finding_id": str(fingerprint_hash),
         "name": str(name),
         "affected_url": str(affected_url),
         "severity": severity,
         "category": str(category),
         "description": str(description) if description is not None else None,
+        "confidence": str(confidence) if confidence is not None else None,
+        "solution": str(solution) if solution is not None else None,
+        "suggested_solution": str(solution) if solution is not None else None,
         "evidence": str(evidence) if evidence is not None else None,
         "source": str(source),
         "vuln_id": vuln_id,

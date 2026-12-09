@@ -39,6 +39,10 @@ export default function StatusBadge({ status, type = 'verification' }) {
         bg: 'bg-charcoal-750 text-charcoal-300 border-white/[0.06]',
         dot: 'bg-charcoal-400',
       },
+      Unknown: {
+        bg: 'bg-charcoal-800 text-charcoal-400 border-white/[0.06]',
+        dot: 'bg-charcoal-500',
+      },
     };
 
     const style = map[status] || map.Low;
@@ -51,9 +55,10 @@ export default function StatusBadge({ status, type = 'verification' }) {
   }
 
   if (type === 'status') {
-    const isCompleted = status === 'COMPLETED';
-    const isRunning = status === 'RUNNING';
-    const isQueued = status === 'QUEUED';
+    const norm = String(status || '').toUpperCase();
+    const isCompleted = norm === 'COMPLETED';
+    const isRunning = norm === 'RUNNING';
+    const isPending = norm === 'PENDING' || norm === 'QUEUED';
 
     if (isCompleted) {
       return (
@@ -69,10 +74,10 @@ export default function StatusBadge({ status, type = 'verification' }) {
         </span>
       );
     }
-    if (isQueued) {
+    if (isPending) {
       return (
         <span className="spectra-pill bg-cyber-amber/10 text-cyber-amber border border-cyber-amber/25 font-semibold text-[11px]">
-          <span className="w-1.5 h-1.5 rounded-full bg-cyber-amber"></span> Queued
+          <span className="w-1.5 h-1.5 rounded-full bg-cyber-amber"></span> Pending
         </span>
       );
     }

@@ -18,16 +18,24 @@ services:
       timeout: 5s
       retries: 5
 
-  # OWASP ZAP (Daemon mode on port 8080 for Module 2 scanning)
+  # OWASP ZAP (Daemon mode on port 8080 with API key auth & Docker host networking)
   zap:
     image: zaproxy/zap-stable:latest
     container_name: securestart_zap
     restart: unless-stopped
-    command: zap.sh -daemon -host 0.0.0.0 -port 8080 -config api.disablekey=true -config api.addrs.addr.name=".*" -config api.addrs.addr.regex=true
+    command: >
+      zap.sh -daemon
+      -host 0.0.0.0
+      -port 8080
+      -config api.key=${ZAP_API_KEY:?Set ZAP_API_KEY in .env before starting ZAP}
+      -config api.addrs.addr.name=".*"
+      -config api.addrs.addr.regex=true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "8080:8080"
 
-  # OWASP Juice Shop (Local target on port 3000 for safe testing)
+  # OWASP Juice Shop (Local target on port 3000 for safe passive testing)
   juice-shop:
     image: bkimminich/juice-shop:latest
     container_name: securestart_juice_shop

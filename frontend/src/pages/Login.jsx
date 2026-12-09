@@ -47,7 +47,7 @@ export default function Login() {
     }
   };
 
-  const handleLoginSubmit = (e) => {
+  const handleLoginSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -57,18 +57,16 @@ export default function Login() {
     }
 
     setLoading(true);
-    setTimeout(() => {
-      const res = login(email, password);
-      setLoading(false);
-      if (res.success) {
-        navigate('/dashboard');
-      } else {
-        setError(res.error);
-      }
-    }, 300);
+    const res = await login(email, password);
+    setLoading(false);
+    if (res.success) {
+      navigate('/dashboard');
+    } else {
+      setError(res.error);
+    }
   };
 
-  const handleRegisterSubmit = (e) => {
+  const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -95,15 +93,13 @@ export default function Login() {
     }
 
     setLoading(true);
-    setTimeout(() => {
-      const res = register({ name, email, company, password });
-      setLoading(false);
-      if (res.success) {
-        navigate('/dashboard');
-      } else {
-        setError(res.error);
-      }
-    }, 350);
+    const res = await register({ name, email, company, password });
+    setLoading(false);
+    if (res.success) {
+      navigate('/dashboard');
+    } else {
+      setError(res.error);
+    }
   };
 
 

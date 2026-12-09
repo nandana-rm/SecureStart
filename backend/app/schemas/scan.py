@@ -5,7 +5,8 @@ from app.schemas.vulnerability import VulnerabilityResponse
 
 
 class ScanTriggerRequest(BaseModel):
-    website_id: str
+    website_id: Optional[str] = None
+    target_url: Optional[str] = None
 
 
 class ScanResponse(BaseModel):
@@ -17,13 +18,19 @@ class ScanResponse(BaseModel):
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
     created_at: datetime
+    domain: Optional[str] = None
+    url: Optional[str] = None
+    score_rating: Optional[str] = None
+    discovered_url_count: int = 0
+    discovered_urls: List[str] = []
+    total_vulnerability_count: int = 0
+    total_vulns: int = 0
+    severity_breakdown: Dict[str, int] = {}
 
     model_config = ConfigDict(from_attributes=True)
 
 
 class ScanDetailResponse(ScanResponse):
     vulnerabilities: List[VulnerabilityResponse] = []
-    severity_breakdown: Dict[str, int] = {}
-    score_rating: Optional[str] = None  # "Good", "Needs Attention", "At Risk"
 
     model_config = ConfigDict(from_attributes=True)

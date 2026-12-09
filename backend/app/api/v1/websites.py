@@ -37,7 +37,7 @@ def _extract_domain_label(normalized_url: str) -> str:
 def _build_website_response(site: Website, db: Session) -> WebsiteResponse:
     latest_scan = (
         db.query(Scan)
-        .filter(Scan.website_id == site.website_id, Scan.status == "COMPLETED")
+        .filter(Scan.website_id == site.website_id, Scan.status.in_(["Completed", "COMPLETED"]))
         .order_by(Scan.completed_at.desc())
         .first()
     )
