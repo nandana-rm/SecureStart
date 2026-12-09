@@ -38,10 +38,20 @@ export async function apiRequest(endpoint, options = {}) {
     headers,
   });
 
+<<<<<<< HEAD
   if (response.status === 401 && !skipAuthRedirect) {
     removeAuthToken();
     if (window.location.pathname !== '/login') {
       window.location.href = '/login';
+=======
+  if (response.status === 401) {
+    const isLocalDemoToken = token && token.startsWith('token-');
+    if (!isLocalDemoToken && !options.skipAuthRedirect) {
+      removeAuthToken();
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login';
+      }
+>>>>>>> b5c4ca3 (Module 1 (F-1.4): Website Reconnaissance & Attack Surface Mapping Engine, UI Explorer, and Bloom Cafe / Urban Bites test targets)
     }
   }
 
@@ -96,6 +106,15 @@ export const websiteApi = {
 
 export const module1Api = {
   syncSupabaseSession: () => apiRequest('/module1/auth/session', { method: 'POST' }),
+};
+
+export const reconApi = {
+  run: (websiteId, options = { max_depth: 2, max_pages: 25, use_playwright: true }) =>
+    apiRequest(`/recon/${websiteId}/run`, {
+      method: 'POST',
+      body: JSON.stringify(options),
+    }),
+  getMap: (websiteId) => apiRequest(`/recon/${websiteId}/map`),
 };
 
 export const scanApi = {

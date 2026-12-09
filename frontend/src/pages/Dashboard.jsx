@@ -591,17 +591,26 @@ export default function Dashboard() {
                             onClick={(e) => e.stopPropagation()}
                           >
                             {site.is_verified ? (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setActiveWebsiteId(site.website_id);
-                                  navigate('/scans');
-                                }}
-                                className="px-2 py-1 rounded-lg bg-lavender hover:bg-lavender-hover text-charcoal-950 font-bold text-[10px] inline-flex items-center gap-1 transition"
-                                title="Run Checkup"
-                              >
-                                <Play className="w-2.5 h-2.5 fill-charcoal-950" /> Scan
-                              </button>
+                              <>
+                                <Link
+                                  to={`/websites/${site.website_id}/attack-surface`}
+                                  className="px-2 py-1 rounded-lg border border-white/[0.1] hover:border-lavender/40 bg-charcoal-850 text-charcoal-200 hover:text-white font-semibold text-[10px] inline-flex items-center gap-1 transition"
+                                  title="Map Attack Surface"
+                                >
+                                  <Radar className="w-2.5 h-2.5 text-lavender" /> Map
+                                </Link>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActiveWebsiteId(site.website_id);
+                                    navigate('/scans');
+                                  }}
+                                  className="px-2 py-1 rounded-lg bg-lavender hover:bg-lavender-hover text-charcoal-950 font-bold text-[10px] inline-flex items-center gap-1 transition"
+                                  title="Run Checkup"
+                                >
+                                  <Play className="w-2.5 h-2.5 fill-charcoal-950" /> Scan
+                                </button>
+                              </>
                             ) : (
                               <Link
                                 to={`/websites/${site.website_id}/verify`}

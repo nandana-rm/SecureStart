@@ -12,6 +12,7 @@ import {
   LogOut,
   Shield,
   X,
+  Radar,
 } from 'lucide-react';
 import UserAvatar from './UserAvatar';
 
@@ -22,6 +23,7 @@ export default function Sidebar({ mobileOpen = false, onCloseMobile = () => {} }
   const navItems = [
     { name: 'Store Overview', path: '/dashboard', icon: LayoutDashboard },
     { name: 'My Websites', path: '/websites', icon: Globe },
+    { name: 'Attack Surface', path: '/attack-surface', icon: Radar },
     { name: 'Security Checkup', path: '/scans', icon: ShieldCheck },
     { name: 'Checkup History', path: '/history', icon: History },
     { name: 'Reports & Audits', path: '/reports', icon: FileText },

@@ -20,3 +20,4 @@ class Website(Base, TimestampMixin):
     scans = relationship("Scan", back_populates="website", cascade="all, delete-orphan")
     reports = relationship("Report", back_populates="website", cascade="all, delete-orphan")
     remediation_records = relationship("RemediationRecord", back_populates="website", cascade="all, delete-orphan")
+    attack_surface_assets = relationship("AttackSurfaceAsset", back_populates="website", cascade="all, delete-orphan")

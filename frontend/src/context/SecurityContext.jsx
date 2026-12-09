@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { validateWebsiteUrl, isApprovedLocalTarget } from '../utils/urlValidator';
-import { websiteApi, module1Api } from '../services/api';
+import { websiteApi, module1Api, reconApi, authApi } from '../services/api';
 import { supabase } from '../services/supabaseClient';
 
 const SecurityContext = createContext(null);
@@ -445,6 +445,7 @@ export function SecurityProvider({ children }) {
   const [scans, setScans] = useState(initialData.scans);
   const [vulnerabilities, setVulnerabilities] = useState(initialData.vulnerabilities);
   const [notifications, setNotifications] = useState(initialData.notifications);
+  const [attackSurfaceMaps, setAttackSurfaceMaps] = useState(initialData.attackSurfaceMaps || {});
 
   // 5. Active Website Filter ('ALL' or a specific website_id)
   const [activeWebsiteId, setActiveWebsiteId] = useState('ALL');
@@ -504,9 +505,28 @@ export function SecurityProvider({ children }) {
 
     if (accessToken) {
       localStorage.setItem('securestart_token', accessToken);
-      module1Api.syncSupabaseSession().catch(() => {
-        // Backend offline or demo mode; local session still active
-      });
+      module1Api
+        .syncSupabaseSession()
+        .then(() => websiteApi.list())
+        .then((backendSites) => {
+          if (Array.isArray(backendSites) && backendSites.length > 0) {
+            setWebsites((prev) => {
+              const byUrl = new Map(prev.map((w) => [w.url.toLowerCase(), w]));
+              backendSites.forEach((bs) => {
+                byUrl.set(bs.url.toLowerCase(), {
+                  ...byUrl.get(bs.url.toLowerCase()),
+                  ...bs,
+                  verification_status: bs.is_verified ? 'VERIFIED' : 'UNVERIFIED',
+                  rating: bs.latest_score !== null ? (bs.latest_score >= 80 ? 'Good' : bs.latest_score >= 50 ? 'Needs Attention' : 'At Risk') : 'Not Scanned',
+                });
+              });
+              return Array.from(byUrl.values());
+            });
+          }
+        })
+        .catch(() => {
+          // Backend offline or demo mode; local session still active
+        });
     }
 
     setUser(mappedUser);
@@ -515,6 +535,7 @@ export function SecurityProvider({ children }) {
     setScans(userData.scans || []);
     setVulnerabilities(userData.vulnerabilities || []);
     setNotifications(userData.notifications || []);
+    setAttackSurfaceMaps(userData.attackSurfaceMaps || {});
   };
 
   // Synchronize current user's data whenever websites, scans, or vulns change
@@ -526,10 +547,11 @@ export function SecurityProvider({ children }) {
         scans,
         vulnerabilities,
         notifications,
+        attackSurfaceMaps,
       };
       localStorage.setItem(key, JSON.stringify(payload));
     }
-  }, [user, websites, scans, vulnerabilities, notifications]);
+  }, [user, websites, scans, vulnerabilities, notifications, attackSurfaceMaps]);
 
   // Toast notifications helper
   const showToast = (message, type = 'success') => {
@@ -594,6 +616,14 @@ export function SecurityProvider({ children }) {
     setActiveWebsiteId('ALL');
     localStorage.setItem('securestart_token', `token-${newUser.id}`);
 
+    // Best-effort sync with FastAPI backend for real JWT & recon support
+    const backendPassword = password.length >= 8 ? password : `${password}__ss`;
+    authApi
+      .register(newUser.name, cleanEmail, backendPassword)
+      .catch(() => null)
+      .then(() => authApi.login(cleanEmail, backendPassword))
+      .catch(() => null);
+
     showToast(`Account created! Welcome to SecureStart, ${newUser.name}.`, 'success');
     return { success: true, user: newUser };
   };
@@ -627,6 +657,15 @@ export function SecurityProvider({ children }) {
     setNotifications(userData.notifications || []);
     setActiveWebsiteId('ALL');
     localStorage.setItem('securestart_token', `token-${foundUser.id}`);
+
+    // Best-effort sync with FastAPI backend for real JWT & recon support
+    const backendPassword = password.length >= 8 ? password : `${password}__ss`;
+    authApi.login(cleanEmail, backendPassword).catch(() => {
+      authApi
+        .register(foundUser.name, cleanEmail, backendPassword)
+        .then(() => authApi.login(cleanEmail, backendPassword))
+        .catch(() => null);
+    });
 
     showToast(`Welcome back, ${foundUser.name}!`, 'success');
     return { success: true, user: foundUser };
@@ -1006,6 +1045,83 @@ export function SecurityProvider({ children }) {
     return updatedScan;
   };
 
+  // ==========================================
+  // WEBSITE RECONNAISSANCE & ATTACK SURFACE MAPPING (F-1.4)
+  // ==========================================
+
+  const fetchAttackSurfaceMap = async (websiteId) => {
+    if (!websiteId) return null;
+    try {
+      const mapData = await reconApi.getMap(websiteId);
+      setAttackSurfaceMaps((prev) => ({ ...prev, [websiteId]: mapData }));
+      return mapData;
+    } catch {
+      return attackSurfaceMaps[websiteId] || null;
+    }
+  };
+
+  const runReconnaissance = async (websiteId, options = { max_depth: 2, max_pages: 25, use_playwright: true }) => {
+    const site = websites.find((w) => w.website_id === websiteId);
+    if (!site) {
+      showToast('Website not found.', 'error');
+      return { success: false, error: 'Website not found.' };
+    }
+    if (!site.is_verified) {
+      const msg = 'Website must be verified against the allowlist before mapping its attack surface.';
+      showToast(msg, 'error');
+      return { success: false, error: msg };
+    }
+
+    try {
+      const mapData = await reconApi.run(websiteId, options);
+      setAttackSurfaceMaps((prev) => ({ ...prev, [websiteId]: mapData }));
+      showToast(
+        `Mapped ${mapData.summary?.pages_count || 0} pages, ${mapData.summary?.forms_count || 0} forms, and ${mapData.summary?.endpoints_count || 0} endpoints on ${site.domain}!`,
+        'success'
+      );
+      return { success: true, data: mapData };
+    } catch (err) {
+      // If the website was created locally while backend was offline, register & verify it on backend first
+      const token = localStorage.getItem('securestart_token') || '';
+      const hasBackendAuth = token && !token.startsWith('token-');
+      if (hasBackendAuth && (err.message || '').toLowerCase().includes('not found')) {
+        try {
+          let backendSite = null;
+          try {
+            backendSite = await websiteApi.create(site.url);
+          } catch {
+            const allSites = await websiteApi.list();
+            backendSite = allSites.find((s) => s.url.toLowerCase() === site.url.toLowerCase());
+          }
+          if (backendSite?.website_id) {
+            if (!backendSite.is_verified) {
+              await websiteApi.verify(backendSite.website_id, 'allowlist');
+            }
+            const realId = backendSite.website_id;
+            setWebsites((prev) =>
+              prev.map((w) => (w.website_id === websiteId ? { ...w, website_id: realId, is_verified: true } : w))
+            );
+            const mapData = await reconApi.run(realId, options);
+            setAttackSurfaceMaps((prev) => ({ ...prev, [realId]: mapData, [websiteId]: mapData }));
+            showToast(
+              `Mapped ${mapData.summary?.pages_count || 0} pages, ${mapData.summary?.forms_count || 0} forms, and ${mapData.summary?.endpoints_count || 0} endpoints on ${site.domain}!`,
+              'success'
+            );
+            return { success: true, data: mapData };
+          }
+        } catch (syncErr) {
+          const msg = syncErr.message || err.message;
+          showToast(msg, 'error');
+          return { success: false, error: msg };
+        }
+      }
+
+      const msg = err.message || 'Reconnaissance failed. Ensure the backend and target website are running.';
+      showToast(msg, 'error');
+      return { success: false, error: msg };
+    }
+  };
+
   // Notifications helpers
   const markNotificationRead = (id) => {
     setNotifications((prev) =>
@@ -1026,6 +1142,7 @@ export function SecurityProvider({ children }) {
         scans,
         vulnerabilities,
         notifications,
+        attackSurfaceMaps,
         toasts,
         activeWebsiteId,
         activeScanningSiteId,
@@ -1040,6 +1157,8 @@ export function SecurityProvider({ children }) {
         editWebsite,
         deleteWebsite,
         verifyWebsite,
+        fetchAttackSurfaceMap,
+        runReconnaissance,
         triggerScan,
         markNotificationRead,
         clearAllNotifications,
