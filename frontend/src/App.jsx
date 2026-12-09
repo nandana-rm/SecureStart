@@ -7,6 +7,7 @@ import Onboarding from './pages/Onboarding';
 import Dashboard from './pages/Dashboard';
 import Websites from './pages/Websites';
 import WebsiteVerify from './pages/WebsiteVerify';
+import AttackSurfaceMap from './pages/AttackSurfaceMap';
 import SecurityScan from './pages/SecurityScan';
 import ScanDetail from './pages/ScanDetail';
 import ScanHistory from './pages/ScanHistory';
@@ -69,6 +70,22 @@ export default function App() {
           element={
             <ProtectedRoute>
               <WebsiteVerify />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/attack-surface"
+          element={
+            <ProtectedRoute>
+              <AttackSurfaceMap />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/websites/:id/attack-surface"
+          element={
+            <ProtectedRoute>
+              <AttackSurfaceMap />
             </ProtectedRoute>
           }
         />

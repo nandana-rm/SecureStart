@@ -72,6 +72,7 @@ export default function TopHeader({ onOpenMobileMenu = () => {} }) {
     const path = location.pathname;
     if (path === '/dashboard') return { title: 'Store Health Overview', sub: 'Website security & customer checkout protection' };
     if (path === '/websites') return { title: 'My Websites', sub: 'Manage your verified business web properties' };
+    if (path.includes('/attack-surface')) return { title: 'Attack Surface Map', sub: 'Discovered pages, forms, endpoints & technology profile' };
     if (path.includes('/verify')) return { title: 'Website Verification', sub: 'Allowlist gatekeeper & target validation' };
     if (path === '/scans') return { title: 'Security Checkup', sub: 'Non-destructive automated website checkup' };
     if (path.startsWith('/scans/')) return { title: 'Store Security Report', sub: 'Action items & plain-English fix guides' };

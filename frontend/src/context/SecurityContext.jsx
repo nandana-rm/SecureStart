@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { validateWebsiteUrl } from '../utils/urlValidator';
-import { websiteApi, module1Api, module2Api, authApi, scanApi } from '../services/api';
+import { websiteApi, module1Api, module2Api, reconApi, authApi, scanApi } from '../services/api';
 import { supabase } from '../services/supabaseClient';
 
 const SecurityContext = createContext(null);
@@ -30,6 +30,7 @@ export function SecurityProvider({ children }) {
   const [scans, setScans] = useState([]);
   const [vulnerabilities, setVulnerabilities] = useState([]);
   const [notifications, setNotifications] = useState([]);
+  const [attackSurfaceMaps, setAttackSurfaceMaps] = useState({});
 
   const [activeWebsiteId, setActiveWebsiteId] = useState('ALL');
   const [toasts, setToasts] = useState([]);
@@ -345,6 +346,7 @@ export function SecurityProvider({ children }) {
     setScans([]);
     setVulnerabilities([]);
     setNotifications([]);
+    setAttackSurfaceMaps({});
     localStorage.removeItem('securestart_current_user');
     localStorage.removeItem('securestart_token');
     showToast('Signed out of SecureStart', 'info');
@@ -676,6 +678,49 @@ export function SecurityProvider({ children }) {
     }
   };
 
+  // ==========================================
+  // WEBSITE RECONNAISSANCE & ATTACK SURFACE MAPPING (F-1.4)
+  // ==========================================
+
+  const fetchAttackSurfaceMap = async (websiteId) => {
+    if (!websiteId) return null;
+    try {
+      const mapData = await reconApi.getMap(websiteId);
+      setAttackSurfaceMaps((prev) => ({ ...prev, [websiteId]: mapData }));
+      return mapData;
+    } catch {
+      return attackSurfaceMaps[websiteId] || null;
+    }
+  };
+
+  const runReconnaissance = async (websiteId, options = { max_depth: 2, max_pages: 25, use_playwright: true }) => {
+    const site = websites.find((w) => w.website_id === websiteId);
+    if (!site) {
+      showToast('Website not found.', 'error');
+      return { success: false, error: 'Website not found.' };
+    }
+    if (!site.is_verified) {
+      const msg = 'Website must be verified against the allowlist before mapping its attack surface.';
+      showToast(msg, 'error');
+      return { success: false, error: msg };
+    }
+
+    try {
+      const mapData = await reconApi.run(websiteId, options);
+      setAttackSurfaceMaps((prev) => ({ ...prev, [websiteId]: mapData }));
+      showToast(
+        `Mapped ${mapData.summary?.pages_count || 0} pages, ${mapData.summary?.forms_count || 0} forms, and ${mapData.summary?.endpoints_count || 0} endpoints on ${site.domain}!`,
+        'success'
+      );
+      return { success: true, data: mapData };
+    } catch (err) {
+      const msg = err.message || 'Reconnaissance failed. Ensure the backend and target website are running.';
+      showToast(msg, 'error');
+      return { success: false, error: msg };
+    }
+  };
+
+  // Notifications helpers
   const markNotificationRead = (id) => {
     setNotifications((prev) =>
       prev.map((n) => (n.id === id ? { ...n, read: true } : n))
@@ -695,6 +740,7 @@ export function SecurityProvider({ children }) {
         scans,
         vulnerabilities,
         notifications,
+        attackSurfaceMaps,
         toasts,
         activeWebsiteId,
         activeScanningSiteId,
@@ -710,6 +756,8 @@ export function SecurityProvider({ children }) {
         editWebsite,
         deleteWebsite,
         verifyWebsite,
+        fetchAttackSurfaceMap,
+        runReconnaissance,
         triggerScan,
         fetchScanDetail,
         syncBackendData,

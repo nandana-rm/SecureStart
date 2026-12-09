@@ -18,6 +18,7 @@ import {
   Sparkles,
   CheckCircle2,
   ArrowUpRight,
+  Radar,
 } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
 import AddWebsiteModal from '../components/AddWebsiteModal';
@@ -435,10 +436,18 @@ export default function Websites() {
                       <Play className="w-3 h-3 fill-charcoal-950" /> Run Scan
                     </button>
                     <Link
-                      to={`/websites/${site.website_id}/history`}
-                      className="py-2 px-3 rounded-xl border border-white/[0.08] hover:bg-white/[0.04] text-charcoal-300 hover:text-white text-xs font-semibold transition inline-flex items-center gap-1"
+                      to={`/websites/${site.website_id}/attack-surface`}
+                      className="py-2 px-3 rounded-xl border border-white/[0.08] hover:border-lavender/40 hover:bg-white/[0.04] text-charcoal-200 hover:text-white text-xs font-semibold transition inline-flex items-center gap-1"
+                      title="Map Attack Surface"
                     >
-                      History <ArrowUpRight className="w-3 h-3" />
+                      <Radar className="w-3.5 h-3.5 text-lavender" /> Surface
+                    </Link>
+                    <Link
+                      to={`/websites/${site.website_id}/history`}
+                      className="py-2 px-2.5 rounded-xl border border-white/[0.08] hover:bg-white/[0.04] text-charcoal-300 hover:text-white text-xs font-semibold transition inline-flex items-center"
+                      title="View Scan History"
+                    >
+                      <ArrowUpRight className="w-3.5 h-3.5" />
                     </Link>
                   </>
                 ) : (
