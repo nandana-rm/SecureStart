@@ -14,7 +14,16 @@ from app.schemas.vulnerability import (
     RecommendationBase,
     RecommendationResponse,
 )
-from app.schemas.report import ReportResponse
+from app.schemas.report import (
+    ReportResponse,
+    RemediateScanResponse,
+    RemediationRecordResponse,
+    RemediationUpdateRequest,
+    ReconcileResponse,
+    ScanTrendPoint,
+    ScanHistoryItem,
+    ScanHistoryResponse,
+)
 from app.schemas.admin import AdminStatsResponse, UserStatusUpdate, AuditLogResponse
 
 __all__ = [
@@ -37,6 +46,13 @@ __all__ = [
     "RecommendationBase",
     "RecommendationResponse",
     "ReportResponse",
+    "RemediateScanResponse",
+    "RemediationRecordResponse",
+    "RemediationUpdateRequest",
+    "ReconcileResponse",
+    "ScanTrendPoint",
+    "ScanHistoryItem",
+    "ScanHistoryResponse",
     "AdminStatsResponse",
     "UserStatusUpdate",
     "AuditLogResponse",

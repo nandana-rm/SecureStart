@@ -1,0 +1,215 @@
+{
+  "version": "1.1",
+  "description": "Static fallback remediation library for SecureStart Module 3. Used when the external LLM API is unavailable, times out, or fails schema validation.",
+  "items": {
+    "EXPOSED_ENV_FILE": {
+      "match_patterns": [
+        "exposed sensitive configuration",
+        "exposed sensitive file",
+        "exposed sensitive environment",
+        ".env",
+        "wp-config.php",
+        "backup.zip",
+        ".git/config"
+      ],
+      "default_name": "Exposed Sensitive Configuration File",
+      "severity": "Critical",
+      "explanation": "Your website's private settings file is publicly visible on the internet. This file contains secret passwords and database keys that should only be accessible by the web server internally.",
+      "business_impact": "Anyone on the internet can read your database passwords and private keys, potentially allowing attackers to steal your customer database or take down your website completely.",
+      "remediation_steps": [
+        "Block public access to hidden files (dotfiles) in your web server configuration (e.g., Apache .htaccess or Nginx config).",
+        "Relocate your .env or configuration files outside the publicly accessible web folder.",
+        "Immediately rotate all database passwords, API credentials, and secret tokens that were listed in the exposed file."
+      ],
+      "developer_instructions": "Nginx: add `location ~ /\\. { deny all; return 404; }`. Apache: add `RedirectMatch 404 /\\..*`. Move `.env` outside document root and rotate all leaked credentials.",
+      "priority": 1
+    },
+    "INSECURE_SESSION_COOKIE": {
+      "match_patterns": [
+        "insecure session cookie",
+        "session cookie missing",
+        "cookie security flags",
+        "missing httponly",
+        "missing secure flag",
+        "without httponly",
+        "without secure"
+      ],
+      "default_name": "Insecure Session Cookie Configuration",
+      "severity": "High",
+      "explanation": "When users log into your site, their login session key is stored without essential browser protection flags (HttpOnly and Secure).",
+      "business_impact": "Malicious browser scripts or eavesdroppers on shared networks (like public Wi-Fi) can hijack user login sessions and impersonate legitimate customers or administrators.",
+      "remediation_steps": [
+        "Enable the 'HttpOnly' flag for all authentication and session cookies so browser scripts cannot read them.",
+        "Enable the 'Secure' flag so session cookies are only transmitted across encrypted HTTPS connections.",
+        "Add the 'SameSite=Lax' or 'SameSite=Strict' attribute to protect against cross-site request forgery attacks."
+      ],
+      "developer_instructions": "Set cookie attributes: `HttpOnly; Secure; SameSite=Lax`. Example (FastAPI): `response.set_cookie(..., httponly=True, secure=True, samesite='lax')`.",
+      "priority": 1
+    },
+    "UNENCRYPTED_HTTP": {
+      "match_patterns": [
+        "https enforcement",
+        "unencrypted http",
+        "http not redirecting to https",
+        "missing https redirect"
+      ],
+      "default_name": "Unencrypted HTTP Traffic Not Redirected",
+      "severity": "High",
+      "explanation": "Your website permits visitors to view pages using plain, unencrypted HTTP without automatically redirecting them to the secure HTTPS version.",
+      "business_impact": "Customer traffic and passwords can be intercepted and tampered with by anyone on the same Wi-Fi network, damaging customer trust and harming your search engine ranking.",
+      "remediation_steps": [
+        "Obtain and install an active SSL/TLS certificate (free options like Let's Encrypt are widely supported).",
+        "Configure an automatic 301 (Permanent) redirect in your web server from http:// to https:// for all incoming traffic.",
+        "Update all internal website links, images, and scripts to use https:// URLs."
+      ],
+      "developer_instructions": "Nginx: `server { listen 80; return 301 https://$host$request_uri; }`. Verify SSL certificate chain and update canonical links to `https://`.",
+      "priority": 1
+    },
+    "SSL_CERTIFICATE_EXPIRING": {
+      "match_patterns": [
+        "ssl/tls certificate",
+        "ssl certificate",
+        "certificate expired",
+        "certificate expiring",
+        "self-signed"
+      ],
+      "default_name": "SSL/TLS Certificate Validity Issue",
+      "severity": "High",
+      "explanation": "Your website's security certificate is either expired, self-signed, or will expire very soon, meaning browsers cannot verify your site's identity.",
+      "business_impact": "Web browsers will display a large red security warning to all visitors, scaring customers away and halting sales.",
+      "remediation_steps": [
+        "Check your domain's SSL certificate renewal status in your hosting account or certificate authority portal.",
+        "Renew and re-install the SSL certificate before it lapses.",
+        "Enable automatic certificate renewal via Certbot or your web hosting provider to prevent future expirations."
+      ],
+      "developer_instructions": "Run `certbot renew --dry-run` / `certbot renew` on the host or enable managed SSL auto-renewal on your CDN/load balancer.",
+      "priority": 1
+    },
+    "MISSING_SECURITY_HEADERS_CSP": {
+      "match_patterns": [
+        "content-security-policy",
+        "content security policy",
+        "missing csp",
+        "csp header"
+      ],
+      "default_name": "Missing Content-Security-Policy (CSP) Header",
+      "severity": "Medium",
+      "explanation": "Your website does not have a Content Security Policy header, which tells browsers which external scripts, images, and stylesheets are trustworthy.",
+      "business_impact": "If an attacker finds a way to inject malicious code into your web pages, your visitors' browsers will run it without restriction.",
+      "remediation_steps": [
+        "Add a Content-Security-Policy HTTP header to your web server responses.",
+        "Start with a safe baseline policy allowing content only from your own domain (e.g., default-src 'self').",
+        "Gradually allowlist reputable external services your website requires (such as analytics or payment providers)."
+      ],
+      "developer_instructions": "Add header: `Content-Security-Policy: default-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'self';`. Test first using `Content-Security-Policy-Report-Only`.",
+      "priority": 2
+    },
+    "MISSING_SECURITY_HEADERS_HSTS": {
+      "match_patterns": [
+        "strict-transport-security",
+        "hsts",
+        "missing hsts"
+      ],
+      "default_name": "Missing HTTP Strict-Transport-Security (HSTS) Header",
+      "severity": "Medium",
+      "explanation": "Your website does not instruct visitors' browsers to always use HTTPS on subsequent visits.",
+      "business_impact": "A user on an insecure network could be tricked into an unencrypted downgrade attack during their initial page request.",
+      "remediation_steps": [
+        "Verify that all subdomains and site resources support HTTPS cleanly.",
+        "Add the 'Strict-Transport-Security' header with a duration of at least six months (e.g., max-age=15768000).",
+        "Include the 'includeSubDomains' directive once all subdomains support HTTPS."
+      ],
+      "developer_instructions": "Add response header: `Strict-Transport-Security: max-age=31536000; includeSubDomains`.",
+      "priority": 2
+    },
+    "MISSING_X_FRAME_OPTIONS": {
+      "match_patterns": [
+        "x-frame-options",
+        "clickjacking",
+        "anti-clickjacking"
+      ],
+      "default_name": "Missing Anti-Clickjacking Protection (X-Frame-Options)",
+      "severity": "Medium",
+      "explanation": "Your website does not prevent other external websites from embedding your pages inside invisible frames, a trick attackers use to hijack user clicks.",
+      "business_impact": "Visitors could be tricked into clicking hidden buttons on your website (such as changing passwords or confirming purchases) while browsing another site.",
+      "remediation_steps": [
+        "Configure your web server to send the X-Frame-Options HTTP header on all pages.",
+        "Set the value to SAMEORIGIN (if your site embeds its own pages) or DENY (to block all framing).",
+        "Alternatively, set the modern Content-Security-Policy `frame-ancestors 'self'` directive."
+      ],
+      "developer_instructions": "Add headers: `X-Frame-Options: SAMEORIGIN` and `Content-Security-Policy: frame-ancestors 'self';`.",
+      "priority": 2
+    },
+    "MISSING_X_CONTENT_TYPE_OPTIONS": {
+      "match_patterns": [
+        "x-content-type-options",
+        "nosniff",
+        "mime-sniffing",
+        "mime sniffing"
+      ],
+      "default_name": "Missing X-Content-Type-Options Header",
+      "severity": "Low",
+      "explanation": "Your server does not tell web browsers to strictly obey the file types declared for downloads and assets, allowing browsers to guess file types automatically.",
+      "business_impact": "An uploaded text or image file containing hidden script code could be misinterpreted by a browser and executed as an active script.",
+      "remediation_steps": [
+        "Add the `X-Content-Type-Options: nosniff` header to all HTTP responses from your server or proxy.",
+        "Verify that uploaded user files and static assets are served with accurate Content-Type headers.",
+        "Re-run a security scan to confirm the header is returned across pages."
+      ],
+      "developer_instructions": "Nginx: `add_header X-Content-Type-Options \"nosniff\" always;`. Apache: `Header always set X-Content-Type-Options \"nosniff\"`.",
+      "priority": 3
+    },
+    "SERVER_VERSION_DISCLOSURE": {
+      "match_patterns": [
+        "version disclosure",
+        "server version",
+        "server information disclosure",
+        "server technology",
+        "x-powered-by",
+        "server header"
+      ],
+      "default_name": "Server Software Version Disclosure",
+      "severity": "Low",
+      "explanation": "Your web server broadcasts its exact software brand and version number in public response headers.",
+      "business_impact": "While not a direct breach itself, version numbers allow automated attacker bots to look up known weaknesses specific to that software version.",
+      "remediation_steps": [
+        "Turn off server version signature banners in your web server configuration (e.g., ServerTokens Prod in Apache or server_tokens off in Nginx).",
+        "Disable the 'X-Powered-By' header in your backend framework or PHP configuration.",
+        "Keep your web server software updated to the latest supported security releases."
+      ],
+      "developer_instructions": "Nginx: `server_tokens off;`. Express: `app.disable('x-powered-by')`. Apache: `ServerTokens Prod` & `ServerSignature Off`.",
+      "priority": 3
+    },
+    "MISSING_REFERRER_POLICY": {
+      "match_patterns": [
+        "referrer-policy",
+        "missing referrer-policy"
+      ],
+      "default_name": "Missing Referrer-Policy Header",
+      "severity": "Informational",
+      "explanation": "Your website has not set a Referrer-Policy rule, so the browser may send your full page address to other sites when a user clicks an external link.",
+      "business_impact": "Private URL details or search parameters might be leaked to external analytics tools or third-party websites.",
+      "remediation_steps": [
+        "Add the 'Referrer-Policy: strict-origin-when-cross-origin' HTTP header to your server responses.",
+        "Verify that no private user information or session tokens are being passed in page URL query parameters.",
+        "Test that external links and analytics integrations continue to work normally."
+      ],
+      "developer_instructions": "Add response header: `Referrer-Policy: strict-origin-when-cross-origin`.",
+      "priority": 3
+    },
+    "DEFAULT_FALLBACK": {
+      "match_patterns": ["*"],
+      "default_name": "Identified Security Weakness",
+      "severity": "Medium",
+      "explanation": "An automated check identified a security configuration issue or potential weakness on this webpage that should be reviewed.",
+      "business_impact": "Unresolved security weaknesses increase your website's attack surface and may expose customer data or store functionality to unauthorized access.",
+      "remediation_steps": [
+        "Review the technical evidence and affected web address listed in this finding.",
+        "Consult your web developer or hosting support team to inspect the affected server or application setting.",
+        "Re-run a SecureStart scan after applying corrective measures to confirm the issue is resolved."
+      ],
+      "developer_instructions": "Inspect the affected URL and response evidence, apply the appropriate configuration hardening or framework patch, and verify with a follow-up scan.",
+      "priority": 2
+    }
+  }
+}
