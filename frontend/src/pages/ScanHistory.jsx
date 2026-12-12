@@ -9,7 +9,7 @@ import {
   YAxis,
   Tooltip,
 } from 'recharts';
-import { Download, ArrowUpRight, Search } from 'lucide-react';
+import { Download, ArrowUpRight, Search, TrendingUp } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
 import LoadingSpinner from '../components/LoadingSpinner';
 import {
@@ -94,7 +94,7 @@ export default function ScanHistory() {
         .filter((s) => !routeWebsiteId || s.website_id === routeWebsiteId)
         .map((s) => ({
           ...s,
-          domain: siteById[s.website_id]?.domain || s.website_id,
+          domain: s.domain || siteById[s.website_id]?.domain || s.website_id,
         }));
     }
 
@@ -165,10 +165,7 @@ export default function ScanHistory() {
       return;
     }
 
-    showToast(
-      'Demo mode uses sample scans—sign in with a live backend account to download compiled ReportLab PDFs.',
-      'info'
-    );
+    showToast('Sign in with a backend account to download compiled ReportLab PDFs.', 'info');
   };
 
   if (loading) {
@@ -186,11 +183,11 @@ export default function ScanHistory() {
               : 'Security Checkup History'}
           </h2>
           <p className="text-xs text-charcoal-400 mt-0.5">
-            Track how your store's security posture and protections improve over time.
+            Track live OWASP ZAP scans, discovered endpoints, and passive alert counts over time.
           </p>
         </div>
         <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-charcoal-800 border border-white/[0.08] text-charcoal-300">
-          {isLiveMode ? 'Live API' : 'Demo Preview'}
+          {isLiveMode ? 'Live API' : 'Workspace Sync'}
         </span>
       </div>
 
@@ -198,32 +195,33 @@ export default function ScanHistory() {
       <div className="linear-card p-5">
         <div className="flex items-center justify-between mb-3">
           <div>
-            <h3 className="text-sm font-bold text-white tracking-tight">
-              Security Score Progression
-            </h3>
+            <h3 className="text-sm font-bold text-white tracking-tight">Security Score Progression</h3>
             <p className="text-[11px] text-charcoal-400">
-              Score trajectory across completed assessments
+              {trendData.length > 0
+                ? 'Score progression across completed assessments'
+                : 'Score trend plotting activates once weighted risk scoring is added in Sprint 2'}
             </p>
           </div>
-          {scoreDelta !== null && (
-            <span
-              className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
-                scoreDelta >= 0
-                  ? 'text-cyber-green bg-cyber-green/10 border-cyber-green/20'
-                  : 'text-peach bg-peach/10 border-peach/20'
-              }`}
-            >
-              {scoreDelta >= 0 ? `+${scoreDelta}` : scoreDelta} pts Trend
+          <div className="flex items-center gap-2">
+            {scoreDelta !== null && (
+              <span
+                className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                  scoreDelta >= 0
+                    ? 'text-cyber-green bg-cyber-green/10 border-cyber-green/20'
+                    : 'text-peach bg-peach/10 border-peach/20'
+                }`}
+              >
+                {scoreDelta >= 0 ? `+${scoreDelta}` : scoreDelta} pts Trend
+              </span>
+            )}
+            <span className="text-[11px] font-bold text-lavender bg-lavender/10 border border-lavender/20 px-2 py-0.5 rounded-full">
+              {filteredScans.length} Scan{filteredScans.length === 1 ? '' : 's'}
             </span>
-          )}
+          </div>
         </div>
 
-        {trendData.length === 0 ? (
-          <div className="h-44 flex items-center justify-center text-xs text-charcoal-400">
-            Complete at least one security scan to plot score trends over time.
-          </div>
-        ) : (
-          <div className="h-52 w-full">
+        <div className="h-52 w-full">
+          {trendData.length > 0 ? (
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={trendData} margin={{ top: 10, right: 10, left: -25, bottom: 0 }}>
                 <XAxis dataKey="date" stroke="#373945" fontSize={11} tickLine={false} />
@@ -247,8 +245,16 @@ export default function ScanHistory() {
                 />
               </LineChart>
             </ResponsiveContainer>
-          </div>
-        )}
+          ) : (
+            <div className="h-full rounded-xl border border-dashed border-white/[0.08] flex flex-col items-center justify-center text-center p-4">
+              <TrendingUp className="w-5 h-5 text-lavender mb-1.5" />
+              <p className="text-xs font-bold text-white">Score Trend Pending Sprint 2</p>
+              <p className="text-[11px] text-charcoal-400 mt-0.5 max-w-md">
+                All Sprint 1 scan records, discovered URL counts, and ZAP alerts are persisted below and ready for Sprint 2 scoring.
+              </p>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Scans Table Card */}
@@ -281,27 +287,26 @@ export default function ScanHistory() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-white/[0.06] text-charcoal-400 font-semibold uppercase tracking-wider text-[10px]">
-                <th className="pb-2.5">Domain</th>
-                <th className="pb-2.5">Timestamp</th>
-                <th className="pb-2.5">Score</th>
-                <th className="pb-2.5">Scope</th>
-                <th className="pb-2.5">Status</th>
-                <th className="pb-2.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-white/[0.04]">
-              {filteredScans.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-8 text-center text-charcoal-400">
-                    No matching scan records found.
-                  </td>
+        {filteredScans.length === 0 ? (
+          <div className="py-10 text-center text-xs text-charcoal-400 border border-dashed border-white/[0.06] rounded-xl">
+            No scans recorded yet. Go to <Link to="/scans" className="text-lavender underline">Security Checkup</Link> to launch an OWASP ZAP scan.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-white/[0.06] text-charcoal-400 font-semibold uppercase tracking-wider text-[10px]">
+                  <th className="pb-2.5">Domain</th>
+                  <th className="pb-2.5">Timestamp</th>
+                  <th className="pb-2.5">Score</th>
+                  <th className="pb-2.5">Discovered URLs</th>
+                  <th className="pb-2.5">Findings</th>
+                  <th className="pb-2.5">Status</th>
+                  <th className="pb-2.5 text-right">Actions</th>
                 </tr>
-              ) : (
-                filteredScans.map((scan) => (
+              </thead>
+              <tbody className="divide-y divide-white/[0.04]">
+                {filteredScans.map((scan) => (
                   <tr key={scan.scan_id} className="hover:bg-white/[0.02] transition">
                     <td className="py-3 font-semibold text-white flex items-center gap-2">
                       <span className="w-1.5 h-1.5 rounded-full bg-lavender"></span>
@@ -322,11 +327,14 @@ export default function ScanHistory() {
                       <span className="font-bold text-xs px-2 py-0.5 rounded-md bg-charcoal-900 border border-white/[0.06] text-white metric-num">
                         {scan.security_score !== null && scan.security_score !== undefined
                           ? `${scan.security_score}/100`
-                          : 'Pending'}
+                          : 'Sprint 2'}
                       </span>
                     </td>
                     <td className="py-3 text-charcoal-400 font-medium">
-                      {scan.pages_scanned ? `${scan.pages_scanned} pages` : 'Baseline'}
+                      {scan.discovered_url_count ?? 0} URLs
+                    </td>
+                    <td className="py-3 text-charcoal-300 font-semibold metric-num">
+                      {scan.total_vulnerability_count ?? scan.total_vulnerabilities ?? scan.total_vulns ?? 0}
                     </td>
                     <td className="py-3">
                       <StatusBadge status={scan.status} type="status" />
@@ -334,7 +342,7 @@ export default function ScanHistory() {
                     <td className="py-3 text-right space-x-1.5">
                       <button
                         onClick={() => handleDownload(scan)}
-                        disabled={scan.status !== 'COMPLETED'}
+                        disabled={String(scan.status || '').toUpperCase() !== 'COMPLETED'}
                         className="px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-charcoal-300 hover:text-white font-medium transition inline-flex items-center gap-1 border border-white/[0.06] disabled:opacity-40"
                       >
                         <Download className="w-3 h-3" /> PDF
@@ -347,11 +355,11 @@ export default function ScanHistory() {
                       </Link>
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

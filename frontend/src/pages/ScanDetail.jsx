@@ -17,6 +17,8 @@ import {
   Copy,
   Check,
   CheckCircle2,
+  Globe,
+  AlertCircle,
   ShieldCheck,
   RefreshCw,
   Terminal,
@@ -48,7 +50,7 @@ const PRIORITY_LABELS = {
 };
 
 function computeRating(score) {
-  if (score === null || score === undefined) return 'Evaluating';
+  if (score === null || score === undefined) return 'Sprint 2 Pending';
   if (score >= 80) return 'Good';
   if (score >= 50) return 'Needs Attention';
   return 'At Risk';
@@ -56,7 +58,7 @@ function computeRating(score) {
 
 function formatDuration(startedAt, completedAt, fallback) {
   if (fallback) return fallback;
-  if (!startedAt || !completedAt) return 'Automated';
+  if (!startedAt || !completedAt) return 'Pending';
   const secs = Math.max(1, Math.round((new Date(completedAt) - new Date(startedAt)) / 1000));
   const mins = Math.floor(secs / 60);
   const rem = secs % 60;
@@ -76,28 +78,31 @@ export default function ScanDetail() {
   const [liveWebsite, setLiveWebsite] = useState(null);
   const [remediations, setRemediations] = useState([]);
   const [loading, setLoading] = useState(isRealBackendToken());
+  const [loadError, setLoadError] = useState(null);
   const [isLiveMode, setIsLiveMode] = useState(false);
 
   const [filterSeverity, setFilterSeverity] = useState('ALL');
   const [expandedVulns, setExpandedVulns] = useState({});
+  const [showUrls, setShowUrls] = useState(true);
   const [copiedId, setCopiedId] = useState(null);
   const [generatingAi, setGeneratingAi] = useState(false);
   const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [savingRemId, setSavingRemId] = useState(null);
 
   const fallbackScan = useMemo(
-    () => scans.find((s) => s.scan_id === scan_id) || scans[0] || null,
+    () => scans.find((s) => s.scan_id === scan_id) || null,
     [scans, scan_id]
   );
 
   const loadLiveScanData = useCallback(async () => {
-    if (!isRealBackendToken() || !scan_id || scan_id.startsWith('scan-')) {
+    if (!isRealBackendToken() || !scan_id) {
       setIsLiveMode(false);
       setLoading(false);
       return;
     }
 
     setLoading(true);
+    setLoadError(null);
     try {
       const scanData = await scanApi.get(scan_id, { skipAuthRedirect: true });
       setLiveScan(scanData);
@@ -109,7 +114,8 @@ export default function ScanDetail() {
       ]);
       if (siteData) setLiveWebsite(siteData);
       if (Array.isArray(remList)) setRemediations(remList);
-    } catch {
+    } catch (err) {
+      setLoadError(err?.message || 'Unable to fetch scan details from backend API.');
       setIsLiveMode(false);
     } finally {
       setLoading(false);
@@ -126,11 +132,7 @@ export default function ScanDetail() {
     const raw = isLiveMode
       ? liveScan?.vulnerabilities || []
       : contextVulns.filter((v) =>
-          activeScan
-            ? v.scan_id === activeScan.scan_id ||
-              (!contextVulns.some((x) => x.scan_id === activeScan.scan_id) &&
-                v.website_id === activeScan.website_id)
-            : true
+          activeScan ? v.scan_id === activeScan.scan_id : false
         );
 
     return [...raw].sort(
@@ -140,46 +142,37 @@ export default function ScanDetail() {
     );
   }, [isLiveMode, liveScan, contextVulns, activeScan]);
 
-  // Seed initial RemediationTracker cards when in demo mode
-  useEffect(() => {
-    if (!isLiveMode && activeScan) {
-      setRemediations((prev) => {
-        if (prev.length > 0 && prev[0]?.website_id === activeScan.website_id) {
-          return prev;
-        }
-        return activeVulns.map((v) => ({
-          rem_id: `demo-rem-${v.vuln_id}`,
-          website_id: activeScan.website_id,
-          fingerprint_hash: v.fingerprint_hash || v.vuln_id.slice(0, 16),
-          vuln_name: v.name,
-          severity: v.severity,
-          manual_status: 'Pending',
-          verified_status: 'Unverified',
-          latest_scan_status: 'Detected',
-          first_detected_at: activeScan.completed_at || activeScan.started_at,
-          developer_notes: '',
-        }));
-      });
-    }
-  }, [isLiveMode, activeScan, activeVulns]);
-
   // Auto-expand first finding once loaded
   useEffect(() => {
     if (activeVulns.length > 0 && Object.keys(expandedVulns).length === 0) {
-      setExpandedVulns({ [activeVulns[0].vuln_id]: true });
+      const firstKey = activeVulns[0].vuln_id || activeVulns[0].finding_id;
+      if (firstKey) setExpandedVulns({ [firstKey]: true });
     }
   }, [activeVulns]);
 
-  if (loading) {
-    return <LoadingSpinner message="Loading security assessment & AI remediations..." />;
+  const toggleExpand = (id) => {
+    setExpandedVulns((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  if (loading && !activeScan) {
+    return <LoadingSpinner message="Loading live security assessment & findings..." />;
   }
 
   if (!activeScan) {
     return (
-      <div className="linear-card p-8 text-center space-y-3">
-        <p className="text-sm text-charcoal-300">No scan assessment record found.</p>
-        <Link to="/dashboard" className="text-xs font-bold text-lavender hover:underline">
-          Return to Dashboard
+      <div className="linear-card p-8 text-center space-y-4">
+        <AlertCircle className="w-8 h-8 text-cyber-red mx-auto" />
+        <div>
+          <h3 className="text-sm font-bold text-white">Scan Assessment Unavailable</h3>
+          <p className="text-xs text-charcoal-400 mt-1">
+            {loadError || 'No scan record found for this ID. Run a new ZAP scan or verify backend connectivity.'}
+          </p>
+        </div>
+        <Link
+          to="/scans"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-lavender text-charcoal-950 font-bold text-xs"
+        >
+          Go to Security Scan
         </Link>
       </div>
     );
@@ -187,19 +180,25 @@ export default function ScanDetail() {
 
   const domain =
     liveWebsite?.domain ||
-    websites.find((w) => w.website_id === activeScan.website_id)?.domain ||
     activeScan.domain ||
-    'Target Storefront';
+    websites.find((w) => w.website_id === activeScan.website_id)?.domain ||
+    'Target Website';
 
-  const score = activeScan.security_score ?? 100;
+  const score = activeScan.security_score ?? null;
+  const hasScore = score !== null && score !== undefined;
   const rating = activeScan.score_rating || activeScan.rating || computeRating(score);
+  const discoveredUrls = Array.isArray(activeScan.discovered_urls) ? activeScan.discovered_urls : [];
+  const discoveredCount = activeScan.discovered_url_count ?? discoveredUrls.length;
+  const normStatus = String(activeScan.status || '').toUpperCase();
 
   const severityCounts = {
-    Critical: activeVulns.filter((v) => v.severity === 'Critical').length,
-    High: activeVulns.filter((v) => v.severity === 'High').length,
-    Medium: activeVulns.filter((v) => v.severity === 'Medium').length,
-    Low: activeVulns.filter((v) => v.severity === 'Low').length,
-    Informational: activeVulns.filter((v) => v.severity === 'Informational').length,
+    Critical: activeScan?.severity_breakdown?.Critical ?? activeVulns.filter((v) => v.severity === 'Critical').length,
+    High: activeScan?.severity_breakdown?.High ?? activeVulns.filter((v) => v.severity === 'High').length,
+    Medium: activeScan?.severity_breakdown?.Medium ?? activeVulns.filter((v) => v.severity === 'Medium').length,
+    Low: activeScan?.severity_breakdown?.Low ?? activeVulns.filter((v) => v.severity === 'Low').length,
+    Informational:
+      activeScan?.severity_breakdown?.Informational ??
+      activeVulns.filter((v) => v.severity === 'Informational').length,
   };
 
   const pieData = [
@@ -214,10 +213,6 @@ export default function ScanDetail() {
     filterSeverity === 'ALL' ? true : v.severity === filterSeverity
   );
 
-  const toggleExpand = (id) => {
-    setExpandedVulns((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
-
   const handleCopyText = (text, key, label) => {
     navigator.clipboard?.writeText(text);
     setCopiedId(key);
@@ -227,7 +222,7 @@ export default function ScanDetail() {
 
   const handleGenerateAiRemediations = async () => {
     if (!isLiveMode) {
-      showToast('AI remediation guides are preloaded in Demo Preview mode.', 'info');
+      showToast('Sign in with a backend account to generate AI remediations.', 'info');
       return;
     }
     setGeneratingAi(true);
@@ -256,10 +251,7 @@ export default function ScanDetail() {
         );
         showToast(`Downloaded ${filename}`, 'success');
       } else {
-        showToast(
-          'Demo mode uses sample scans—sign in with a live backend account to compile server-side ReportLab PDFs.',
-          'info'
-        );
+        showToast('Sign in with a live backend account to compile server-side ReportLab PDFs.', 'info');
       }
     } catch (err) {
       showToast(err.message || 'Could not download PDF report.', 'error');
@@ -270,31 +262,26 @@ export default function ScanDetail() {
 
   const handleCopyDeveloperBrief = () => {
     const brief = [
-      `=== SECURESTART ACTION PLAN FOR WEB DEVELOPER ===`,
+      `=== SECURESTART ZAP ASSESSMENT SUMMARY ===`,
       `Website: ${domain}`,
-      `Security Score: ${score}/100 (${rating})`,
-      `Audit Date: ${new Date(activeScan.completed_at || activeScan.created_at || Date.now()).toLocaleDateString()}`,
-      `Total Action Items: ${activeVulns.length}`,
+      `Scan ID: ${activeScan.scan_id}`,
+      `Status: ${activeScan.status}`,
+      `Security Score: ${hasScore ? `${score}/100 (${rating})` : 'Sprint 2 Pending'}`,
+      `Discovered URLs: ${discoveredCount}`,
+      `Total Findings: ${activeVulns.length}`,
       ``,
       ...activeVulns.map(
         (v, i) =>
-          `[#${i + 1}] ${v.name} (${v.severity} Severity)\n` +
+          `[#${i + 1}] ${v.name} (${v.severity} | Confidence: ${v.confidence || 'N/A'})\n` +
           `Target URL: ${v.affected_url}\n` +
-          `Why this matters: ${v.recommendation?.business_impact || 'Security risk requiring review'}\n` +
-          `Steps to fix:\n` +
-          (v.recommendation?.remediation_steps || ['Review affected resource.'])
-            .map((s, idx) => `  ${idx + 1}. ${s}`)
-            .join('\n') +
-          (v.recommendation?.developer_instructions
-            ? `\nDeveloper note: ${v.recommendation.developer_instructions}`
-            : '') +
-          `\n`
+          `Description: ${v.description || 'N/A'}\n` +
+          `Suggested Solution: ${v.solution || v.suggested_solution || v.recommendation?.developer_instructions || 'Review affected resource.'}\n`
       ),
-      `==================================================`,
+      `==========================================`,
     ].join('\n');
 
     navigator.clipboard?.writeText(brief);
-    showToast('Developer Action Brief copied to clipboard!', 'success');
+    showToast('Scan findings brief copied to clipboard!', 'success');
   };
 
   const handleUpdateRemediation = async (remId, payload) => {
@@ -319,13 +306,14 @@ export default function ScanDetail() {
   };
 
   const totalTicks = 26;
-  const activeTicks = Math.round((score / 100) * totalTicks);
-  const ratingBadgeStyle =
-    score >= 80
-      ? 'bg-cyber-green/12 text-cyber-green border-cyber-green/25'
-      : score >= 50
-      ? 'bg-cyber-amber/12 text-cyber-amber border-cyber-amber/25'
-      : 'bg-cyber-red/12 text-cyber-red border-cyber-red/25';
+  const activeTicks = hasScore ? Math.round((score / 100) * totalTicks) : 0;
+  const ratingBadgeStyle = !hasScore
+    ? 'bg-charcoal-900 text-lavender border-white/[0.08]'
+    : score >= 80
+    ? 'bg-cyber-green/12 text-cyber-green border-cyber-green/25'
+    : score >= 50
+    ? 'bg-cyber-amber/12 text-cyber-amber border-cyber-amber/25'
+    : 'bg-cyber-red/12 text-cyber-red border-cyber-red/25';
 
   return (
     <div className="space-y-6 animate-fade-in">
@@ -344,13 +332,13 @@ export default function ScanDetail() {
             </h2>
             <StatusBadge status={activeScan.status} type="status" />
             <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-charcoal-800 border border-white/[0.08] text-charcoal-300">
-              {isLiveMode ? 'Live API' : 'Demo Preview'}
+              {isLiveMode ? 'Live API' : 'Workspace Sync'}
             </span>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {isLiveMode && activeScan.status === 'COMPLETED' && (
+          {isLiveMode && normStatus === 'COMPLETED' && (
             <button
               onClick={handleGenerateAiRemediations}
               disabled={generatingAi}
@@ -365,11 +353,11 @@ export default function ScanDetail() {
             className="px-3.5 py-2 rounded-xl bg-charcoal-800 hover:bg-white/[0.06] border border-white/[0.08] text-charcoal-200 hover:text-white font-semibold text-xs transition flex items-center justify-center gap-1.5"
             title="Copy plain-text summary formatted for your web developer"
           >
-            <Copy className="w-3.5 h-3.5 text-lavender" /> Copy for Developer
+            <Copy className="w-3.5 h-3.5 text-lavender" /> Copy Findings Brief
           </button>
           <button
             onClick={handleDownloadPDF}
-            disabled={downloadingPdf || activeScan.status !== 'COMPLETED'}
+            disabled={downloadingPdf || normStatus !== 'COMPLETED'}
             className="px-4 py-2 rounded-xl bg-lavender hover:bg-lavender-hover text-charcoal-950 font-bold text-xs shadow-card-glow flex items-center justify-center gap-2 transition disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" />
@@ -377,6 +365,23 @@ export default function ScanDetail() {
           </button>
         </div>
       </div>
+
+      {loadError && (
+        <div className="linear-card p-3.5 border border-cyber-amber/30 bg-cyber-amber/10 text-xs text-cyber-amber flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{loadError}</span>
+        </div>
+      )}
+
+      {normStatus === 'FAILED' && (
+        <div className="linear-card p-4 border border-cyber-red/30 bg-cyber-red/10 text-xs text-cyber-red flex items-start gap-2.5">
+          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-bold text-white">Scan Failed</p>
+            <p className="text-charcoal-200 mt-0.5">{activeScan.error_message || 'Scan could not complete.'}</p>
+          </div>
+        </div>
+      )}
 
       {/* Top Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
@@ -388,7 +393,7 @@ export default function ScanDetail() {
                 Security Health Score
               </span>
               <p className="text-[11px] text-charcoal-400 mt-0.5">
-                Preliminary automated security assessment
+                {hasScore ? 'Dynamic weighted assessment score' : 'Risk scoring engine scheduled for Sprint 2'}
               </p>
             </div>
             <span className={`spectra-pill border text-[11px] font-bold ${ratingBadgeStyle}`}>
@@ -408,7 +413,7 @@ export default function ScanDetail() {
                   const y1 = 65 + r1 * Math.sin(rad);
                   const x2 = 60 + r2 * Math.cos(rad);
                   const y2 = 65 + r2 * Math.sin(rad);
-                  const isLit = i < activeTicks;
+                  const isLit = hasScore && i < activeTicks;
 
                   return (
                     <line
@@ -425,42 +430,40 @@ export default function ScanDetail() {
                 })}
               </svg>
               <div className="absolute bottom-0 flex flex-col items-center">
-                <span className="text-3xl font-extrabold text-white tracking-tight metric-num">
-                  {score}
+                <span className="text-2xl font-extrabold text-white tracking-tight metric-num">
+                  {hasScore ? score : '—'}
                 </span>
-                <span className="text-[10px] font-semibold text-charcoal-400">Out of 100</span>
+                <span className="text-[10px] font-semibold text-charcoal-400">
+                  {hasScore ? 'Out of 100' : 'Sprint 2'}
+                </span>
               </div>
             </div>
 
             <div className="space-y-1.5 text-xs text-charcoal-300">
               <div className="flex items-center gap-2">
-                <span className="w-1.5 h-1.5 rounded-full bg-cyber-red"></span>
-                <span>Critical ({severityCounts.Critical}): −20 pts each</span>
-              </div>
-              <div className="flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-peach"></span>
-                <span>High ({severityCounts.High}): −10 pts each</span>
+                <span>High Severity: {severityCounts.High}</span>
               </div>
               <div className="flex items-center gap-2">
                 <span className="w-1.5 h-1.5 rounded-full bg-cyber-amber"></span>
-                <span>Medium ({severityCounts.Medium}): −5 pts each</span>
+                <span>Medium Severity: {severityCounts.Medium}</span>
               </div>
-              <p className="text-[10px] text-charcoal-500 pt-0.5">
-                Low issues deduct 2 pts; score floors at 0.
-              </p>
+              <div className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-lavender"></span>
+                <span>Low Severity: {severityCounts.Low}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-charcoal-400"></span>
+                <span>Informational: {severityCounts.Informational}</span>
+              </div>
             </div>
           </div>
 
           <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between text-[11px] text-charcoal-400 font-medium">
             <span>
-              Completed:{' '}
-              {new Date(
-                activeScan.completed_at || activeScan.created_at || Date.now()
-              ).toLocaleString()}
+              Completed: {activeScan.completed_at ? new Date(activeScan.completed_at).toLocaleString() : 'In progress'}
             </span>
-            <span>
-              Duration: {formatDuration(activeScan.started_at, activeScan.completed_at, activeScan.duration)}
-            </span>
+            <span>Duration: {formatDuration(activeScan.started_at, activeScan.completed_at, activeScan.duration)}</span>
           </div>
         </div>
 
@@ -470,9 +473,7 @@ export default function ScanDetail() {
             <span className="text-[10px] font-bold uppercase tracking-wider text-charcoal-400">
               Findings Breakdown
             </span>
-            <span className="text-xs font-bold text-white metric-num">
-              {activeVulns.length} Total
-            </span>
+            <span className="text-xs font-bold text-white metric-num">{activeVulns.length} Total</span>
           </div>
 
           {pieData.length === 0 ? (
@@ -513,7 +514,7 @@ export default function ScanDetail() {
 
           <div className="grid grid-cols-2 gap-1 text-[10px] pt-2 border-t border-white/[0.06]">
             {pieData.length === 0 ? (
-              <span className="col-span-2 text-center text-charcoal-400">All baseline checks clear</span>
+              <span className="col-span-2 text-center text-charcoal-400">0 findings reported</span>
             ) : (
               pieData.map((p) => (
                 <div key={p.name} className="flex items-center gap-1.5 text-charcoal-300">
@@ -534,27 +535,19 @@ export default function ScanDetail() {
         <div className="linear-card p-5 flex flex-col justify-between">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-charcoal-400 block mb-2.5">
-              Assessment Scopes
+              Assessment Telemetry
             </span>
             <div className="space-y-2.5 text-xs">
               <div>
-                <span className="text-charcoal-500 block text-[9px] font-bold uppercase">
-                  Pages Audited
-                </span>
-                <span className="font-bold text-white text-sm metric-num">
-                  {activeScan.pages_scanned || 28} Pages
-                </span>
+                <span className="text-charcoal-500 block text-[9px] font-bold uppercase">Discovered URLs</span>
+                <span className="font-bold text-white text-sm metric-num">{discoveredCount} URLs</span>
               </div>
               <div>
-                <span className="text-charcoal-500 block text-[9px] font-bold uppercase">
-                  Check Modules
-                </span>
-                <span className="font-medium text-charcoal-200">6 Python Checks + ZAP</span>
+                <span className="text-charcoal-500 block text-[9px] font-bold uppercase">Scanner Engine</span>
+                <span className="font-medium text-charcoal-200">OWASP ZAP Passive</span>
               </div>
               <div>
-                <span className="text-charcoal-500 block text-[9px] font-bold uppercase">
-                  Remediation Engine
-                </span>
+                <span className="text-charcoal-500 block text-[9px] font-bold uppercase">Remediation Engine</span>
                 <span className="font-semibold text-lavender flex items-center gap-1">
                   <Sparkles className="w-3 h-3" /> Gemini + Fallback JSON
                 </span>
@@ -563,9 +556,49 @@ export default function ScanDetail() {
           </div>
 
           <div className="pt-2.5 border-t border-white/[0.06] text-[10px] text-cyber-green font-semibold flex items-center gap-1">
-            <CheckCircle2 className="w-3 h-3" /> Non-destructive passive checks
+            <CheckCircle2 className="w-3 h-3" /> Passive spider &amp; analysis only
           </div>
         </div>
+      </div>
+
+      {/* Discovered URLs Section (Actual ZAP Spider Results) */}
+      <div className="linear-card p-5 space-y-3">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-sm font-bold text-white tracking-tight flex items-center gap-2">
+              <Globe className="w-4 h-4 text-lavender" />
+              Discovered URLs ({discoveredCount})
+            </h3>
+            <p className="text-[11px] text-charcoal-400">
+              Actual endpoints mapped by the OWASP ZAP bounded spider (max depth 2).
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowUrls((prev) => !prev)}
+            className="px-3 py-1 rounded-lg bg-charcoal-800 border border-white/[0.08] text-[11px] font-semibold text-charcoal-200 hover:text-white flex items-center gap-1 transition"
+          >
+            {showUrls ? 'Hide URLs' : 'Show URLs'}
+            {showUrls ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+          </button>
+        </div>
+
+        {showUrls && (
+          discoveredUrls.length > 0 ? (
+            <div className="max-h-48 overflow-y-auto bg-charcoal-900/80 border border-white/[0.06] rounded-xl p-3 space-y-1.5">
+              {discoveredUrls.map((u, idx) => (
+                <div key={`${u}-${idx}`} className="text-[11px] font-mono text-charcoal-200 flex items-center gap-2 truncate">
+                  <span className="text-charcoal-500 text-[10px] w-6 shrink-0">{idx + 1}.</span>
+                  <span className="truncate">{u}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-xs text-charcoal-400 bg-charcoal-900/60 border border-dashed border-white/[0.06] rounded-xl p-4">
+              No spider URLs recorded for this scan yet.
+            </div>
+          )
+        )}
       </div>
 
       {/* Vulnerabilities Matrix Section */}
@@ -573,10 +606,10 @@ export default function ScanDetail() {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/[0.06]">
           <div>
             <h3 className="text-sm font-bold text-white tracking-tight">
-              Detected Security Weaknesses
+              Detected Security Weaknesses ({activeVulns.length})
             </h3>
             <p className="text-[11px] text-charcoal-400">
-              Sorted by severity. Expand any issue for plain-English explanations and fix steps.
+              Sorted by severity. Expand any issue for ZAP evidence, suggested fixes, and Module 3 AI explanations.
             </p>
           </div>
 
@@ -597,33 +630,31 @@ export default function ScanDetail() {
           </div>
         </div>
 
-        {/* Clean Scan Empty State (PRD F-3.2.6) */}
-        {activeVulns.length === 0 ? (
-          <div className="rounded-xl bg-cyber-green/10 border border-cyber-green/30 p-6 flex items-center gap-4">
-            <div className="w-10 h-10 rounded-xl bg-cyber-green/20 flex items-center justify-center text-cyber-green shrink-0">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="text-sm font-bold text-white">
-                No common vulnerabilities detected in this baseline scan!
-              </h4>
-              <p className="text-xs text-charcoal-300 mt-0.5">
-                Your store scored 100/100 across our automated baseline checks. Download the PDF
-                report to save a dated security snapshot.
-              </p>
-            </div>
+        {filteredVulns.length === 0 ? (
+          <div className="py-10 text-center space-y-2 border border-dashed border-white/[0.06] rounded-xl">
+            <ShieldCheck className="w-7 h-7 text-cyber-green mx-auto" />
+            <p className="text-xs font-bold text-white">
+              {activeVulns.length === 0 ? 'No Vulnerabilities Detected' : 'No Findings Matching Severity Filter'}
+            </p>
+            <p className="text-[11px] text-charcoal-400">
+              {activeVulns.length === 0
+                ? 'OWASP ZAP passive scanning completed with zero reported alerts.'
+                : 'Select ALL to view all detected alerts for this scan.'}
+            </p>
           </div>
         ) : (
           <div className="space-y-3">
             {filteredVulns.map((vuln) => {
-              const isExpanded = Boolean(expandedVulns[vuln.vuln_id]);
+              const cardKey = vuln.vuln_id || vuln.finding_id;
+              const isExpanded = Boolean(expandedVulns[cardKey]);
               const rec = vuln.recommendation;
+              const solutionText = vuln.solution || vuln.suggested_solution;
               const priorityLabel =
                 rec?.priority_label || PRIORITY_LABELS[rec?.priority] || 'Fix Soon';
 
               return (
                 <div
-                  key={vuln.vuln_id}
+                  key={cardKey}
                   className="bg-charcoal-900/80 border border-white/[0.06] rounded-xl p-4 hover:border-white/[0.12] transition-all duration-150"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
@@ -634,6 +665,11 @@ export default function ScanDetail() {
                         <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-charcoal-800 text-charcoal-300 border border-white/[0.05]">
                           {vuln.source}
                         </span>
+                        {vuln.confidence && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-lavender/10 text-lavender border border-lavender/20">
+                            Confidence: {vuln.confidence}
+                          </span>
+                        )}
                         <span className="text-[10px] text-charcoal-400 font-medium">
                           {vuln.category}
                         </span>
@@ -651,11 +687,11 @@ export default function ScanDetail() {
                     </div>
 
                     <button
-                      onClick={() => toggleExpand(vuln.vuln_id)}
+                      onClick={() => toggleExpand(cardKey)}
                       className="px-3 py-1.5 rounded-lg bg-charcoal-800 hover:bg-white/[0.05] border border-white/[0.08] text-[11px] font-semibold text-lavender flex items-center gap-1 self-start shrink-0 transition"
                     >
                       <Sparkles className="w-3 h-3 text-lavender" />
-                      {isExpanded ? 'Hide Fix Guide' : 'Expand Fix Guide'}
+                      {isExpanded ? 'Hide Details' : 'View Details & Fix'}
                       {isExpanded ? (
                         <ChevronUp className="w-3 h-3" />
                       ) : (
@@ -666,8 +702,41 @@ export default function ScanDetail() {
 
                   {isExpanded && (
                     <div className="mt-4 pt-4 border-t border-white/[0.06] bg-[#111218] -mx-4 -mb-4 p-4 rounded-b-xl space-y-3.5 animate-fade-in">
+                      {vuln.evidence && (
+                        <div className="bg-[#0b0c0f] border border-white/[0.06] rounded-lg p-2.5 font-mono text-[11px] text-charcoal-200">
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-[9px] text-charcoal-400 uppercase font-bold">
+                              Technical Evidence:
+                            </span>
+                            <button
+                              onClick={() => handleCopyText(vuln.evidence, `ev-${cardKey}`, 'Evidence')}
+                              className="text-[10px] text-charcoal-400 hover:text-white flex items-center gap-1"
+                            >
+                              {copiedId === `ev-${cardKey}` ? (
+                                <Check className="w-3 h-3 text-cyber-green" />
+                              ) : (
+                                <Copy className="w-3 h-3" />
+                              )}
+                              {copiedId === `ev-${cardKey}` ? 'Copied' : 'Copy'}
+                            </button>
+                          </div>
+                          <pre className="text-lavender whitespace-pre-wrap break-all">
+                            {vuln.evidence}
+                          </pre>
+                        </div>
+                      )}
+
+                      {solutionText && (
+                        <div className="space-y-0.5">
+                          <span className="text-[10px] font-bold text-cyber-green uppercase tracking-wider block">
+                            Suggested Solution (OWASP ZAP):
+                          </span>
+                          <p className="text-xs text-charcoal-200 leading-relaxed">{solutionText}</p>
+                        </div>
+                      )}
+
                       {!rec ? (
-                        <div className="flex items-center justify-between text-xs text-charcoal-300">
+                        <div className="flex items-center justify-between text-xs text-charcoal-300 bg-charcoal-900/60 border border-white/[0.05] rounded-lg p-2.5">
                           <span>AI remediation has not been generated for this finding yet.</span>
                           {isLiveMode && (
                             <button
@@ -696,32 +765,6 @@ export default function ScanDetail() {
                               Priority {rec.priority}: {priorityLabel}
                             </span>
                           </div>
-
-                          {vuln.evidence && (
-                            <div className="bg-[#0b0c0f] border border-white/[0.06] rounded-lg p-2.5 font-mono text-[11px] text-charcoal-200">
-                              <div className="flex items-center justify-between mb-1">
-                                <span className="text-[9px] text-charcoal-400 uppercase font-bold">
-                                  Technical Evidence:
-                                </span>
-                                <button
-                                  onClick={() =>
-                                    handleCopyText(vuln.evidence, `ev-${vuln.vuln_id}`, 'Evidence')
-                                  }
-                                  className="text-[10px] text-charcoal-400 hover:text-white flex items-center gap-1"
-                                >
-                                  {copiedId === `ev-${vuln.vuln_id}` ? (
-                                    <Check className="w-3 h-3 text-cyber-green" />
-                                  ) : (
-                                    <Copy className="w-3 h-3" />
-                                  )}
-                                  {copiedId === `ev-${vuln.vuln_id}` ? 'Copied' : 'Copy'}
-                                </button>
-                              </div>
-                              <pre className="text-lavender whitespace-pre-wrap break-all">
-                                {vuln.evidence}
-                              </pre>
-                            </div>
-                          )}
 
                           <div className="space-y-0.5">
                             <span className="text-[10px] font-bold text-charcoal-400 uppercase tracking-wider block">
@@ -765,18 +808,18 @@ export default function ScanDetail() {
                                   onClick={() =>
                                     handleCopyText(
                                       rec.developer_instructions,
-                                      `dev-${vuln.vuln_id}`,
+                                      `dev-${cardKey}`,
                                       'Developer snippet'
                                     )
                                   }
                                   className="text-[10px] text-charcoal-400 hover:text-white flex items-center gap-1"
                                 >
-                                  {copiedId === `dev-${vuln.vuln_id}` ? (
+                                  {copiedId === `dev-${cardKey}` ? (
                                     <Check className="w-3 h-3 text-cyber-green" />
                                   ) : (
                                     <Copy className="w-3 h-3" />
                                   )}
-                                  {copiedId === `dev-${vuln.vuln_id}` ? 'Copied' : 'Copy'}
+                                  {copiedId === `dev-${cardKey}` ? 'Copied' : 'Copy'}
                                 </button>
                               </div>
                               <pre className="text-cyber-green whitespace-pre-wrap break-all">
@@ -801,7 +844,7 @@ export default function ScanDetail() {
           <div className="pb-3 border-b border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-white tracking-tight">
-                Remediation Progress & Verification Tracker
+                Remediation Progress &amp; Verification Tracker
               </h3>
               <p className="text-[11px] text-charcoal-400">
                 Track developer fix progress separately from automated cross-scan verification.

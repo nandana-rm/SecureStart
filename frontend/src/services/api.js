@@ -38,20 +38,13 @@ export async function apiRequest(endpoint, options = {}) {
     headers,
   });
 
-<<<<<<< HEAD
-  if (response.status === 401 && !skipAuthRedirect) {
-    removeAuthToken();
-    if (window.location.pathname !== '/login') {
-      window.location.href = '/login';
-=======
   if (response.status === 401) {
     const isLocalDemoToken = token && token.startsWith('token-');
-    if (!isLocalDemoToken && !options.skipAuthRedirect) {
+    if (!isLocalDemoToken && !skipAuthRedirect) {
       removeAuthToken();
       if (window.location.pathname !== '/login') {
         window.location.href = '/login';
       }
->>>>>>> b5c4ca3 (Module 1 (F-1.4): Website Reconnaissance & Attack Surface Mapping Engine, UI Explorer, and Bloom Cafe / Urban Bites test targets)
     }
   }
 
@@ -119,6 +112,7 @@ export const reconApi = {
 
 export const scanApi = {
   trigger: (website_id) => apiRequest('/scans/', { method: 'POST', body: JSON.stringify({ website_id }) }),
+  triggerUrl: (target_url) => apiRequest('/scans/', { method: 'POST', body: JSON.stringify({ target_url }) }),
   get: (scan_id, options = {}) => apiRequest(`/scans/${scan_id}`, options),
   list: (options = {}) => apiRequest('/scans/', options),
 };
@@ -189,4 +183,9 @@ export const reportsApi = {
     URL.revokeObjectURL(url);
     return filename;
   },
+};
+
+export const module2Api = {
+  status: () => apiRequest('/module2/status'),
+  zapHealth: () => apiRequest('/module2/zap-health'),
 };

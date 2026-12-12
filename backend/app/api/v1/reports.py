@@ -51,7 +51,7 @@ def download_pdf_report(
     if site.user_id != current_user.user_id and current_user.role != "admin":
         raise HTTPException(status_code=403, detail="Not authorized to access this report")
 
-    if scan.status != "COMPLETED":
+    if str(scan.status or "").upper() != "COMPLETED":
         raise HTTPException(status_code=400, detail="Cannot generate report for an incomplete scan.")
 
     report = db.query(Report).filter(Report.scan_id == scan.scan_id).first()

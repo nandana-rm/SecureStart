@@ -61,13 +61,14 @@ export default function Reports() {
   const reportCards = useMemo(() => {
     if (!isLiveMode) {
       return contextScans
-        .filter((s) => s.status === 'COMPLETED')
+        .filter((s) => String(s.status || '').toUpperCase() === 'COMPLETED')
         .map((scan) => ({
           scan_id: scan.scan_id,
           domain: scan.domain,
-          security_score: scan.security_score ?? 100,
+          security_score: scan.security_score ?? null,
           completed_at: scan.completed_at || scan.started_at,
-          total_vulns: scan.total_vulns,
+          total_vulns: scan.total_vulnerability_count ?? scan.total_vulns ?? 0,
+          discovered_url_count: scan.discovered_url_count ?? 0,
           file_size_bytes: null,
           compiled: false,
         }));
@@ -77,15 +78,16 @@ export default function Reports() {
     const reportByScan = Object.fromEntries(liveReports.map((r) => [r.scan_id, r]));
 
     return liveScans
-      .filter((s) => s.status === 'COMPLETED')
+      .filter((s) => String(s.status || '').toUpperCase() === 'COMPLETED')
       .map((scan) => {
         const existingReport = reportByScan[scan.scan_id];
         return {
           scan_id: scan.scan_id,
-          domain: siteMap[scan.website_id]?.domain || scan.website_id,
-          security_score: scan.security_score ?? 100,
-          completed_at: scan.completed_at || scan.created_at,
-          total_vulns: null,
+          domain: scan.domain || siteMap[scan.website_id]?.domain || scan.website_id,
+          security_score: scan.security_score ?? null,
+          completed_at: scan.completed_at || scan.started_at || scan.created_at,
+          total_vulns: scan.total_vulnerability_count ?? scan.total_vulns ?? null,
+          discovered_url_count: scan.discovered_url_count ?? null,
           file_size_bytes: existingReport?.file_size_bytes || null,
           compiled: Boolean(existingReport),
         };
@@ -131,12 +133,11 @@ export default function Reports() {
             Store Security Reports & Audits
           </h2>
           <p className="text-xs text-charcoal-400 mt-0.5">
-            Download executive security summaries and developer fix sheets to share with payment
-            gateways (Stripe/Razorpay), freelance web developers, or cyber insurance.
+            Download executive security summaries and developer fix sheets or inspect live OWASP ZAP findings.
           </p>
         </div>
         <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-charcoal-800 border border-white/[0.08] text-charcoal-300">
-          {isLiveMode ? 'Live API' : 'Demo Preview'}
+          {isLiveMode ? 'Live API' : 'Signed Out'}
         </span>
       </div>
 
@@ -145,8 +146,7 @@ export default function Reports() {
         <div className="linear-card p-8 text-center space-y-2">
           <p className="text-sm font-semibold text-white">No completed scans available yet</p>
           <p className="text-xs text-charcoal-400">
-            Run a security checkup on a verified website to generate a downloadable ReportLab PDF
-            security report.
+            Run a security checkup on a verified website to view assessment findings and compile PDF reports.
           </p>
         </div>
       ) : (
@@ -159,7 +159,9 @@ export default function Reports() {
                     PDF Assessment Export
                   </span>
                   <span className="text-xs font-bold text-white px-2 py-0.5 rounded-md bg-charcoal-900 border border-white/[0.06] metric-num">
-                    {card.security_score}/100
+                    {card.security_score !== null && card.security_score !== undefined
+                      ? `${card.security_score}/100`
+                      : 'Sprint 2'}
                   </span>
                 </div>
 
@@ -170,7 +172,7 @@ export default function Reports() {
                   <div className="overflow-hidden">
                     <h3 className="text-sm font-bold text-white truncate">{card.domain}</h3>
                     <p className="text-[11px] text-charcoal-400 font-medium">
-                      Full Baseline Audit Report
+                      OWASP ZAP Assessment Report
                     </p>
                   </div>
                 </div>
@@ -179,13 +181,19 @@ export default function Reports() {
                   <div className="flex justify-between text-[11px]">
                     <span className="text-charcoal-400">Audit Date:</span>
                     <span className="font-medium text-white">
-                      {new Date(card.completed_at).toLocaleDateString()}
+                      {card.completed_at ? new Date(card.completed_at).toLocaleDateString() : 'N/A'}
                     </span>
                   </div>
                   {card.total_vulns !== null && (
                     <div className="flex justify-between text-[11px]">
                       <span className="text-charcoal-400">Findings:</span>
                       <span className="font-bold text-peach">{card.total_vulns} issues</span>
+                    </div>
+                  )}
+                  {card.discovered_url_count !== null && (
+                    <div className="flex justify-between text-[11px]">
+                      <span className="text-charcoal-400">Discovered URLs:</span>
+                      <span className="font-mono text-charcoal-200">{card.discovered_url_count}</span>
                     </div>
                   )}
                   <div className="flex justify-between text-[11px]">
