@@ -1,227 +1,112 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSecurity } from '../context/SecurityContext';
-import {
-  User,
-  Lock,
-  Bell,
-  Save,
-} from 'lucide-react';
+import { User, Bell, LogOut } from 'lucide-react';
 
 export default function Settings() {
-  const { user, setUser, logout, showToast } = useSecurity();
+  const { user, logout, showToast } = useSecurity();
   const navigate = useNavigate();
 
-  const [name, setName] = useState(user?.name || 'Viya Pinto');
-  const [email, setEmail] = useState(user?.email || 'viya@securestart.com');
-  const [company, setCompany] = useState(user?.company || 'Nova Retail Solutions');
+  const [notifyScanComplete, setNotifyScanComplete] = useState(true);
+  const [notifyHighSeverity, setNotifyHighSeverity] = useState(true);
 
-  const [currentPass, setCurrentPass] = useState('');
-  const [newPass, setNewPass] = useState('');
-  const [confirmPass, setConfirmPass] = useState('');
-
-  const [emailScanComplete, setEmailScanComplete] = useState(true);
-  const [emailCriticalAlert, setEmailCriticalAlert] = useState(true);
-  const [weeklyDigest, setWeeklyDigest] = useState(false);
-
-  const handleProfileSave = (e) => {
-    e.preventDefault();
-    setUser((prev) => ({ ...prev, name, email, company }));
-    showToast('Profile information updated successfully', 'success');
-  };
-
-  const handlePasswordSave = (e) => {
-    e.preventDefault();
-    if (!newPass || !confirmPass) {
-      showToast('Please enter new password', 'error');
-      return;
-    }
-    if (newPass !== confirmPass) {
-      showToast('New passwords do not match', 'error');
-      return;
-    }
-    setCurrentPass('');
-    setNewPass('');
-    setConfirmPass('');
-    showToast('Password changed successfully', 'success');
+  const handleToggle = (setter, current, label) => {
+    setter(!current);
+    showToast(`${label} ${!current ? 'enabled' : 'disabled'} for this session`, 'info');
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 animate-fade-in">
-      <div className="pb-2 border-b border-white/[0.06]">
-        <h2 className="text-xl font-bold text-white tracking-tight">Account & Platform Settings</h2>
-        <p className="text-xs text-charcoal-400 mt-0.5">
-          Manage your organization profile, security credentials, and alert notifications.
+    <div className="max-w-3xl mx-auto space-y-6 animate-fade-in">
+      <div>
+        <h1 className="text-2xl font-bold text-white tracking-tight">Settings</h1>
+        <p className="text-xs text-charcoal-400 mt-1">
+          Account information and application preferences.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-        {/* Profile Card */}
-        <div className="linear-card p-5 space-y-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-lavender/10 border border-lavender/25 flex items-center justify-center text-lavender shrink-0">
-              <User className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="text-xs font-bold text-white">Organization Profile</h3>
-              <p className="text-[11px] text-charcoal-400">Account holder credentials</p>
-            </div>
-          </div>
-
-          <form onSubmit={handleProfileSave} className="space-y-3 pt-1">
-            <div>
-              <label className="block text-[10px] font-bold text-charcoal-400 uppercase tracking-wider mb-1">
-                Full Name
-              </label>
-              <input
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full bg-charcoal-900 border border-white/[0.07] rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-lavender"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-bold text-charcoal-400 uppercase tracking-wider mb-1">
-                Email Address
-              </label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full bg-charcoal-900 border border-white/[0.07] rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-lavender"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-bold text-charcoal-400 uppercase tracking-wider mb-1">
-                Organization / Company
-              </label>
-              <input
-                type="text"
-                value={company}
-                onChange={(e) => setCompany(e.target.value)}
-                className="w-full bg-charcoal-900 border border-white/[0.07] rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-lavender"
-              />
-            </div>
-            <button
-              type="submit"
-              className="mt-1 px-3.5 py-2 rounded-xl bg-lavender hover:bg-lavender-hover text-charcoal-950 font-bold text-xs shadow-card-glow transition flex items-center gap-1.5"
-            >
-              <Save className="w-3.5 h-3.5" /> Save Changes
-            </button>
-          </form>
+      {/* Account Information */}
+      <div className="linear-card p-5 space-y-4">
+        <div className="flex items-center gap-2.5 pb-3 border-b border-white/[0.06]">
+          <User className="w-4 h-4 text-lavender" />
+          <h2 className="text-sm font-semibold text-white">Account Profile</h2>
         </div>
 
-        {/* Password Card */}
-        <div className="linear-card p-5 space-y-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-peach/10 border border-peach/25 flex items-center justify-center text-peach shrink-0">
-              <Lock className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="text-xs font-bold text-white">Security & Password</h3>
-              <p className="text-[11px] text-charcoal-400">Update account password</p>
-            </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div>
+            <p className="text-charcoal-400 mb-1">Name</p>
+            <p className="font-medium text-white">{user?.name || 'Not signed in'}</p>
           </div>
-
-          <form onSubmit={handlePasswordSave} className="space-y-3 pt-1">
-            <div>
-              <label className="block text-[10px] font-bold text-charcoal-400 uppercase tracking-wider mb-1">
-                Current Password
-              </label>
-              <input
-                type="password"
-                placeholder="••••••••"
-                value={currentPass}
-                onChange={(e) => setCurrentPass(e.target.value)}
-                className="w-full bg-charcoal-900 border border-white/[0.07] rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-lavender"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-bold text-charcoal-400 uppercase tracking-wider mb-1">
-                New Password
-              </label>
-              <input
-                type="password"
-                placeholder="••••••••"
-                value={newPass}
-                onChange={(e) => setNewPass(e.target.value)}
-                className="w-full bg-charcoal-900 border border-white/[0.07] rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-lavender"
-              />
-            </div>
-            <div>
-              <label className="block text-[10px] font-bold text-charcoal-400 uppercase tracking-wider mb-1">
-                Confirm New Password
-              </label>
-              <input
-                type="password"
-                placeholder="••••••••"
-                value={confirmPass}
-                onChange={(e) => setConfirmPass(e.target.value)}
-                className="w-full bg-charcoal-900 border border-white/[0.07] rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-lavender"
-              />
-            </div>
-            <button
-              type="submit"
-              className="mt-1 px-3.5 py-2 rounded-xl bg-peach hover:bg-peach-hover text-charcoal-950 font-bold text-xs shadow-peach-glow transition flex items-center gap-1.5"
-            >
-              <Lock className="w-3.5 h-3.5" /> Update Password
-            </button>
-          </form>
-        </div>
-
-        {/* Notifications Card */}
-        <div className="linear-card p-5 space-y-3 md:col-span-2">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-cyber-green/10 border border-cyber-green/25 flex items-center justify-center text-cyber-green shrink-0">
-              <Bell className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="text-xs font-bold text-white">Notification Preferences</h3>
-              <p className="text-[11px] text-charcoal-400">Choose how and when SecureStart notifies your team</p>
-            </div>
+          <div>
+            <p className="text-charcoal-400 mb-1">Email</p>
+            <p className="font-medium text-white">{user?.email || '—'}</p>
           </div>
-
-          <div className="space-y-2.5 pt-1">
-            <div className="flex items-center justify-between p-2.5 rounded-xl bg-charcoal-900/80 border border-white/[0.05]">
-              <div>
-                <span className="font-semibold text-white text-xs block">Scan Completion Alerts</span>
-                <span className="text-[11px] text-charcoal-400">Receive notification when an automated scan finishes</span>
-              </div>
-              <input
-                type="checkbox"
-                checked={emailScanComplete}
-                onChange={(e) => setEmailScanComplete(e.target.checked)}
-                className="h-4 w-4 rounded bg-charcoal-900 border-charcoal-700 text-lavender focus:ring-lavender"
-              />
-            </div>
-
-            <div className="flex items-center justify-between p-2.5 rounded-xl bg-charcoal-900/80 border border-white/[0.05]">
-              <div>
-                <span className="font-semibold text-white text-xs block">Critical / High Severity Finding Alerts</span>
-                <span className="text-[11px] text-charcoal-400">Instant notification when high-risk exposures are detected</span>
-              </div>
-              <input
-                type="checkbox"
-                checked={emailCriticalAlert}
-                onChange={(e) => setEmailCriticalAlert(e.target.checked)}
-                className="h-4 w-4 rounded bg-charcoal-900 border-charcoal-700 text-lavender focus:ring-lavender"
-              />
-            </div>
-
-            <div className="flex items-center justify-between p-2.5 rounded-xl bg-charcoal-900/80 border border-white/[0.05]">
-              <div>
-                <span className="font-semibold text-white text-xs block">Weekly Security Digest</span>
-                <span className="text-[11px] text-charcoal-400">Telemetry summary across all monitored domains</span>
-              </div>
-              <input
-                type="checkbox"
-                checked={weeklyDigest}
-                onChange={(e) => setWeeklyDigest(e.target.checked)}
-                className="h-4 w-4 rounded bg-charcoal-900 border-charcoal-700 text-lavender focus:ring-lavender"
-              />
-            </div>
+          <div>
+            <p className="text-charcoal-400 mb-1">Authentication Method</p>
+            <p className="font-medium text-white">
+              {user?.isGoogleAuth ? 'Google Sign-In (Supabase)' : 'Email & Password'}
+            </p>
+          </div>
+          <div>
+            <p className="text-charcoal-400 mb-1">Role</p>
+            <p className="font-medium text-white capitalize">{user?.role || 'User'}</p>
           </div>
         </div>
+      </div>
+
+      {/* Application Preferences */}
+      <div className="linear-card p-5 space-y-3">
+        <div className="flex items-center gap-2.5 pb-3 border-b border-white/[0.06]">
+          <Bell className="w-4 h-4 text-lavender" />
+          <h2 className="text-sm font-semibold text-white">Application Preferences</h2>
+        </div>
+
+        <label className="flex items-center justify-between p-3 rounded-xl bg-[#15161d] border border-white/[0.05] cursor-pointer text-xs">
+          <div>
+            <span className="font-medium text-white block">Scan completion notifications</span>
+            <span className="text-[11px] text-charcoal-400">
+              Show a workspace alert when a security scan finishes
+            </span>
+          </div>
+          <input
+            type="checkbox"
+            checked={notifyScanComplete}
+            onChange={() => handleToggle(setNotifyScanComplete, notifyScanComplete, 'Scan completion notifications')}
+            className="h-4 w-4 accent-lavender"
+          />
+        </label>
+
+        <label className="flex items-center justify-between p-3 rounded-xl bg-[#15161d] border border-white/[0.05] cursor-pointer text-xs">
+          <div>
+            <span className="font-medium text-white block">High severity alerts</span>
+            <span className="text-[11px] text-charcoal-400">
+              Highlight High or Critical findings in the dashboard
+            </span>
+          </div>
+          <input
+            type="checkbox"
+            checked={notifyHighSeverity}
+            onChange={() => handleToggle(setNotifyHighSeverity, notifyHighSeverity, 'High severity alerts')}
+            className="h-4 w-4 accent-lavender"
+          />
+        </label>
+      </div>
+
+      {/* Session Action */}
+      <div className="linear-card p-5 flex items-center justify-between">
+        <div>
+          <h2 className="text-sm font-semibold text-white">Session</h2>
+          <p className="text-xs text-charcoal-400 mt-0.5">Sign out of your SecureStart workspace</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            logout();
+            navigate('/login');
+          }}
+          className="px-4 py-2 rounded-xl bg-cyber-red/12 hover:bg-cyber-red/20 border border-cyber-red/25 text-cyber-red font-semibold text-xs inline-flex items-center gap-1.5 transition"
+        >
+          <LogOut className="w-3.5 h-3.5" /> Log out
+        </button>
       </div>
     </div>
   );

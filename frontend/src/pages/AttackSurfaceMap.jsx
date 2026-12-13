@@ -12,14 +12,11 @@ import {
   ShieldCheck,
   RefreshCw,
   ArrowRight,
-  ExternalLink,
   Search,
   Lock,
   Server,
   Network,
-  CheckCircle2,
   AlertCircle,
-  Sparkles,
   Clock,
 } from 'lucide-react';
 import StatusBadge from '../components/StatusBadge';
@@ -41,7 +38,7 @@ export default function AttackSurfaceMap() {
     websites[0];
 
   const [selectedSiteId, setSelectedSiteId] = useState(initialSite?.website_id || '');
-  const [activeTab, setActiveTab] = useState('pages'); // pages | forms | endpoints | tech
+  const [activeTab, setActiveTab] = useState('pages');
   const [maxDepth, setMaxDepth] = useState(2);
   const [maxPages, setMaxPages] = useState(25);
   const [endpointFilter, setEndpointFilter] = useState('ALL');
@@ -84,17 +81,17 @@ export default function AttackSurfaceMap() {
 
   if (!currentSite) {
     return (
-      <div className="linear-card p-10 text-center space-y-4 animate-fade-in">
-        <div className="w-12 h-12 rounded-2xl bg-lavender/10 border border-lavender/25 text-lavender flex items-center justify-center mx-auto">
-          <Radar className="w-6 h-6" />
+      <div className="linear-card p-10 text-center space-y-3 animate-fade-in">
+        <div className="w-11 h-11 rounded-2xl bg-lavender/12 text-lavender flex items-center justify-center mx-auto">
+          <Radar className="w-5 h-5" />
         </div>
-        <h2 className="text-lg font-bold text-white">No Website Available for Mapping</h2>
+        <h2 className="text-sm font-semibold text-white">No website registered</h2>
         <p className="text-xs text-charcoal-400 max-w-md mx-auto">
-          Register and verify a website first to explore its pages, endpoints, forms, and technologies.
+          Add and verify a website first to discover its pages, forms, endpoints, and technologies.
         </p>
         <Link
           to="/websites"
-          className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-lavender text-charcoal-950 font-bold text-xs shadow-card-glow"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-lavender hover:bg-lavender-hover text-[#13141a] font-semibold text-xs transition"
         >
           Go to My Websites
         </Link>
@@ -108,7 +105,6 @@ export default function AttackSurfaceMap() {
     forms_count: 0,
     inputs_count: 0,
     technologies_count: 0,
-    dns_records_count: 0,
   };
 
   const pages = surfaceMap?.pages || [];
@@ -145,248 +141,171 @@ export default function AttackSurfaceMap() {
 
   return (
     <div className="space-y-6 animate-fade-in">
-      {/* Top Recon Command Header */}
-      <section className="linear-card p-5 sm:p-6 bg-gradient-to-br from-charcoal-850 via-[#171824] to-lavender/[0.08] cyber-grid-bg relative overflow-hidden">
-        <div className="pointer-events-none absolute -top-20 -right-16 w-64 h-64 rounded-full bg-lavender/[0.08] blur-3xl" />
-
-        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-2 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-lavender/10 border border-lavender/25 text-[10px] font-bold text-lavender uppercase tracking-wider">
-                <Radar className="w-3 h-3" /> Module 1 • Attack Surface Discovery
-              </span>
-              <StatusBadge status={currentSite.is_verified} type="verification" />
-              {surfaceMap?.crawler_engine && (
-                <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-charcoal-900 border border-white/[0.08] text-charcoal-300">
-                  Engine: {surfaceMap.crawler_engine}
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <h2 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight truncate">
-                {currentSite.domain}
-              </h2>
-              <a
-                href={currentSite.url}
-                target="_blank"
-                rel="noreferrer"
-                className="text-xs font-mono text-charcoal-400 hover:text-lavender inline-flex items-center gap-1"
-              >
-                {currentSite.url} <ExternalLink className="w-3 h-3" />
-              </a>
-            </div>
-            <p className="text-xs text-charcoal-300">
-              Maps accessible pages, endpoints, forms, inputs, technologies, and baseline HTTP/DNS/TLS profile prior to Module 2 scanning.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            {currentSite.is_verified ? (
-              <>
-                <button
-                  type="button"
-                  onClick={handleRunRecon}
-                  disabled={running}
-                  className="px-4 py-2.5 rounded-xl bg-lavender hover:bg-lavender-hover text-charcoal-950 font-bold text-xs shadow-card-glow inline-flex items-center gap-1.5 transition disabled:opacity-50"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${running ? 'animate-spin' : ''}`} />
-                  {running ? 'Crawling & Mapping...' : surfaceMap?.last_mapped_at ? 'Re-Map Attack Surface' : 'Map Attack Surface'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveWebsiteId(currentSite.website_id);
-                    navigate('/scans');
-                  }}
-                  className="px-4 py-2.5 rounded-xl border border-white/[0.1] hover:border-lavender/40 bg-charcoal-900/80 hover:bg-charcoal-800 text-white font-semibold text-xs inline-flex items-center gap-1.5 transition"
-                >
-                  <span>Handoff to Security Scan</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-lavender" />
-                </button>
-              </>
-            ) : (
-              <Link
-                to={`/websites/${currentSite.website_id}/verify`}
-                className="px-4 py-2.5 rounded-xl bg-peach hover:bg-peach-hover text-charcoal-950 font-bold text-xs shadow-peach-glow inline-flex items-center gap-1.5 transition"
-              >
-                <ShieldCheck className="w-4 h-4" /> Verify Allowlist First
-              </Link>
-            )}
-          </div>
+      {/* Header & Controls */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-white tracking-tight">Attack Surface</h1>
+          <p className="text-xs text-charcoal-400 mt-1">
+            Discovered pages, forms, endpoints, and technologies for your verified websites.
+          </p>
         </div>
 
-        {/* Target Switcher Pills & Crawl Controls */}
-        <div className="relative z-10 mt-5 pt-4 border-t border-white/[0.07] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-charcoal-400 shrink-0">
-              Target:
-            </span>
-            {websites.map((site) => (
+        <div className="flex flex-wrap items-center gap-2.5">
+          {currentSite.is_verified ? (
+            <>
               <button
-                key={site.website_id}
+                type="button"
+                onClick={handleRunRecon}
+                disabled={running}
+                className="px-4 py-2.5 rounded-xl bg-lavender hover:bg-lavender-hover text-[#13141a] font-semibold text-xs inline-flex items-center gap-1.5 transition disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${running ? 'animate-spin' : ''}`} />
+                {running ? 'Mapping...' : surfaceMap?.last_mapped_at ? 'Re-Map Surface' : 'Map Surface'}
+              </button>
+              <button
                 type="button"
                 onClick={() => {
-                  setSelectedSiteId(site.website_id);
-                  setErrorMsg('');
+                  setActiveWebsiteId(currentSite.website_id);
+                  navigate('/scans');
                 }}
-                className={`px-3 py-1 rounded-xl text-[11px] font-semibold border transition inline-flex items-center gap-1.5 shrink-0 ${
-                  site.website_id === currentSite.website_id
-                    ? 'bg-lavender/15 text-white border-lavender/40'
-                    : 'bg-charcoal-900/75 text-charcoal-300 border-white/[0.06] hover:text-white'
-                }`}
+                className="px-4 py-2.5 rounded-xl bg-[#1d1f27] border border-white/[0.08] hover:border-lavender/40 text-white font-medium text-xs inline-flex items-center gap-1.5 transition"
               >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    site.is_verified ? 'bg-cyber-green' : 'bg-cyber-amber'
-                  }`}
-                />
-                <span className="font-mono">{site.domain}</span>
+                Run Scan <ArrowRight className="w-3.5 h-3.5 text-lavender" />
               </button>
-            ))}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-3 text-[11px] text-charcoal-300 shrink-0">
-            <label className="inline-flex items-center gap-1.5">
-              <span className="text-charcoal-400 font-semibold">Depth:</span>
-              <select
-                value={maxDepth}
-                onChange={(e) => setMaxDepth(Number(e.target.value))}
-                className="bg-charcoal-900 border border-white/[0.08] rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-lavender"
-              >
-                <option value={1}>1 Level</option>
-                <option value={2}>2 Levels</option>
-                <option value={3}>3 Levels</option>
-              </select>
-            </label>
-
-            <label className="inline-flex items-center gap-1.5">
-              <span className="text-charcoal-400 font-semibold">Page Cap:</span>
-              <select
-                value={maxPages}
-                onChange={(e) => setMaxPages(Number(e.target.value))}
-                className="bg-charcoal-900 border border-white/[0.08] rounded-lg px-2 py-1 text-xs text-white focus:outline-none focus:border-lavender"
-              >
-                <option value={10}>10 Pages</option>
-                <option value={25}>25 Pages</option>
-                <option value={50}>50 Pages</option>
-              </select>
-            </label>
-
-            {surfaceMap?.last_mapped_at && (
-              <span className="inline-flex items-center gap-1 text-charcoal-400">
-                <Clock className="w-3 h-3" />
-                Mapped {formatRelativeTime(surfaceMap.last_mapped_at)}
-              </span>
-            )}
-          </div>
+            </>
+          ) : (
+            <Link
+              to={`/websites/${currentSite.website_id}/verify`}
+              className="px-4 py-2.5 rounded-xl bg-peach hover:bg-peach-hover text-[#13141a] font-semibold text-xs inline-flex items-center gap-1.5 transition"
+            >
+              <ShieldCheck className="w-4 h-4" /> Verify Website First
+            </Link>
+          )}
         </div>
-      </section>
+      </div>
+
+      {/* Website Selector & Crawl Scope */}
+      <div className="linear-card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
+          <select
+            value={currentSite.website_id}
+            onChange={(e) => {
+              setSelectedSiteId(e.target.value);
+              setErrorMsg('');
+            }}
+            className="bg-[#15161d] border border-white/[0.08] rounded-xl px-3.5 py-2 text-xs font-medium text-white focus:outline-none focus:border-lavender/60"
+          >
+            {websites.map((site) => (
+              <option key={site.website_id} value={site.website_id}>
+                {site.domain} ({site.is_verified ? 'Verified' : 'Unverified'})
+              </option>
+            ))}
+          </select>
+          <StatusBadge status={currentSite.is_verified} type="verification" />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 text-xs text-charcoal-300">
+          <label className="inline-flex items-center gap-1.5">
+            <span className="text-charcoal-400">Depth:</span>
+            <select
+              value={maxDepth}
+              onChange={(e) => setMaxDepth(Number(e.target.value))}
+              className="bg-[#15161d] border border-white/[0.08] rounded-lg px-2 py-1 text-xs text-white focus:outline-none"
+            >
+              <option value={1}>1</option>
+              <option value={2}>2</option>
+              <option value={3}>3</option>
+            </select>
+          </label>
+
+          <label className="inline-flex items-center gap-1.5">
+            <span className="text-charcoal-400">Max pages:</span>
+            <select
+              value={maxPages}
+              onChange={(e) => setMaxPages(Number(e.target.value))}
+              className="bg-[#15161d] border border-white/[0.08] rounded-lg px-2 py-1 text-xs text-white focus:outline-none"
+            >
+              <option value={10}>10</option>
+              <option value={25}>25</option>
+              <option value={50}>50</option>
+            </select>
+          </label>
+
+          {surfaceMap?.last_mapped_at && (
+            <span className="inline-flex items-center gap-1 text-charcoal-400">
+              <Clock className="w-3 h-3" />
+              Updated {formatRelativeTime(surfaceMap.last_mapped_at)}
+            </span>
+          )}
+        </div>
+      </div>
 
       {errorMsg && (
         <div className="p-4 rounded-2xl bg-cyber-red/10 border border-cyber-red/25 text-xs text-charcoal-200 flex items-start gap-2.5">
           <AlertCircle className="w-4 h-4 text-cyber-red shrink-0 mt-0.5" />
-          <div>
-            <span className="font-bold text-white block">Reconnaissance Error</span>
-            <span>{errorMsg}</span>
-          </div>
+          <span>{errorMsg}</span>
         </div>
       )}
 
-      {/* 4-Card Summary Telemetry Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="linear-card p-4">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-charcoal-400">
-              Discovered Pages
-            </span>
-            <Globe className="w-3.5 h-3.5 text-lavender" />
-          </div>
-          <div className="text-2xl font-extrabold text-white metric-num">{summary.pages_count}</div>
-          <p className="text-[11px] text-charcoal-400 mt-0.5">Internal scope-locked routes</p>
-        </div>
-
-        <div className="linear-card p-4">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-charcoal-400">
-              Endpoints &amp; Assets
-            </span>
-            <FileCode2 className="w-3.5 h-3.5 text-peach" />
-          </div>
-          <div className="text-2xl font-extrabold text-white metric-num">{summary.endpoints_count}</div>
-          <p className="text-[11px] text-charcoal-400 mt-0.5">Routes, APIs &amp; static scripts</p>
-        </div>
-
-        <div className="linear-card p-4">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-charcoal-400">
-              Forms &amp; Inputs
-            </span>
-            <FormInput className="w-3.5 h-3.5 text-cyber-green" />
-          </div>
-          <div className="text-2xl font-extrabold text-white metric-num">
-            {summary.forms_count}{' '}
-            <span className="text-xs font-semibold text-charcoal-400">
-              ({summary.inputs_count} fields)
-            </span>
-          </div>
-          <p className="text-[11px] text-charcoal-400 mt-0.5">Login, contact &amp; search forms</p>
-        </div>
-
-        <div className="linear-card p-4">
-          <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-charcoal-400">
-              Tech Stack
-            </span>
-            <Cpu className="w-3.5 h-3.5 text-cyber-purple" />
-          </div>
-          <div className="text-2xl font-extrabold text-white metric-num">{summary.technologies_count}</div>
-          <p className="text-[11px] text-charcoal-400 mt-0.5">Detected frameworks &amp; servers</p>
-        </div>
+      {/* 4 Clean Summary Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {[
+          { label: 'Pages', value: summary.pages_count, icon: Globe, color: 'text-lavender' },
+          { label: 'Endpoints', value: summary.endpoints_count, icon: FileCode2, color: 'text-peach' },
+          { label: 'Forms', value: summary.forms_count, icon: FormInput, color: 'text-cyber-green' },
+          { label: 'Technologies', value: summary.technologies_count, icon: Cpu, color: 'text-lavender' },
+        ].map((card) => {
+          const Icon = card.icon;
+          return (
+            <div key={card.label} className="linear-card p-4 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium text-charcoal-400">{card.label}</p>
+                <p className="text-2xl font-bold text-white mt-1 metric-num">{card.value}</p>
+              </div>
+              <Icon className={`w-5 h-5 ${card.color}`} />
+            </div>
+          );
+        })}
       </div>
 
-      {/* Main Attack Surface Explorer */}
+      {/* Main Content */}
       {!surfaceMap || !surfaceMap.last_mapped_at ? (
-        <div className="linear-card p-10 text-center space-y-4 border-dashed border-white/[0.12]">
-          <div className="w-12 h-12 rounded-2xl bg-lavender/10 border border-lavender/25 text-lavender flex items-center justify-center mx-auto">
-            <Radar className="w-6 h-6" />
-          </div>
-          <div className="max-w-md mx-auto space-y-1">
-            <h3 className="text-base font-bold text-white">No Attack Surface Map Recorded Yet</h3>
-            <p className="text-xs text-charcoal-400 leading-relaxed">
-              Click <span className="text-white font-semibold">Map Attack Surface</span> above to crawl internal pages, extract forms &amp; endpoints, fingerprint technologies, and profile baseline headers/DNS/TLS.
-            </p>
-          </div>
+        <div className="linear-card p-10 text-center space-y-3">
+          <Radar className="w-7 h-7 text-lavender mx-auto" />
+          <h2 className="text-sm font-semibold text-white">No attack surface mapped yet</h2>
+          <p className="text-xs text-charcoal-400 max-w-md mx-auto">
+            Run reconnaissance to inventory accessible pages, HTML forms, endpoints, and detected technologies.
+          </p>
           {currentSite.is_verified && (
             <button
               type="button"
               onClick={handleRunRecon}
               disabled={running}
-              className="px-5 py-2.5 rounded-xl bg-lavender hover:bg-lavender-hover text-charcoal-950 font-bold text-xs shadow-card-glow inline-flex items-center gap-1.5 transition"
+              className="px-4 py-2 rounded-xl bg-lavender hover:bg-lavender-hover text-[#13141a] font-semibold text-xs inline-flex items-center gap-1.5 transition"
             >
-              <Play className="w-3.5 h-3.5 fill-charcoal-950" />
-              {running ? 'Mapping...' : 'Start Reconnaissance'}
+              <Play className="w-3.5 h-3.5 fill-[#13141a]" />
+              {running ? 'Mapping...' : 'Map Attack Surface'}
             </button>
           )}
         </div>
       ) : (
         <div className="linear-card p-5 space-y-4">
-          {/* Tabs & Filter Bar */}
+          {/* Tabs & Filter */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-white/[0.06]">
             <div className="segmented-control overflow-x-auto max-w-full">
               {[
                 { id: 'pages', label: `Pages (${pages.length})` },
-                { id: 'forms', label: `Forms & Inputs (${forms.length})` },
+                { id: 'forms', label: `Forms (${forms.length})` },
                 { id: 'endpoints', label: `Endpoints (${endpoints.length})` },
-                { id: 'tech', label: `Tech & Baseline (${technologies.length})` },
+                { id: 'tech', label: `Technologies (${technologies.length})` },
               ].map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap ${
                     activeTab === tab.id
-                      ? 'bg-white/[0.09] text-white border border-white/[0.08] shadow-sm'
+                      ? 'bg-white/[0.09] text-white'
                       : 'text-charcoal-400 hover:text-white'
                   }`}
                 >
@@ -401,32 +320,30 @@ export default function AttackSurfaceMap() {
                   <select
                     value={endpointFilter}
                     onChange={(e) => setEndpointFilter(e.target.value)}
-                    className="bg-charcoal-900 border border-white/[0.08] rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-lavender"
+                    className="bg-[#15161d] border border-white/[0.08] rounded-xl px-2.5 py-1.5 text-xs text-white focus:outline-none"
                   >
                     <option value="ALL">All Types</option>
                     <option value="route">Routes</option>
-                    <option value="xhr_api">XHR / Fetch APIs</option>
-                    <option value="api_reference">API References</option>
+                    <option value="xhr_api">XHR / APIs</option>
                     <option value="script">Scripts</option>
-                    <option value="stylesheet_or_asset">Stylesheets</option>
+                    <option value="stylesheet_or_asset">Assets</option>
                   </select>
                 )}
 
-                <div className="relative w-full md:w-60">
+                <div className="relative w-full md:w-56">
                   <Search className="w-3.5 h-3.5 text-charcoal-400 absolute left-3 top-2.5 pointer-events-none" />
                   <input
                     type="text"
-                    placeholder="Filter results..."
+                    placeholder="Filter..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full bg-charcoal-900 border border-white/[0.07] rounded-xl pl-8 pr-3 py-1.5 text-xs text-white placeholder-charcoal-400 focus:outline-none focus:border-lavender"
+                    className="w-full bg-[#15161d] border border-white/[0.07] rounded-xl pl-8 pr-3 py-1.5 text-xs text-white placeholder-charcoal-400 focus:outline-none focus:border-lavender/60"
                   />
                 </div>
               </div>
             )}
           </div>
 
-          {/* TAB 1: PAGES */}
           {activeTab === 'pages' && (
             <div className="overflow-x-auto">
               {filteredPages.length === 0 ? (
@@ -434,33 +351,20 @@ export default function AttackSurfaceMap() {
               ) : (
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-white/[0.06] text-[10px] uppercase tracking-wider text-charcoal-400 font-semibold">
-                      <th className="pb-2.5 pl-1">Path / URL</th>
+                    <tr className="border-b border-white/[0.06] text-[11px] font-medium text-charcoal-400">
+                      <th className="pb-2.5">Path</th>
                       <th className="pb-2.5">Title</th>
                       <th className="pb-2.5">Status</th>
-                      <th className="pb-2.5">Depth</th>
-                      <th className="pb-2.5 text-right pr-1">Forms / Links</th>
+                      <th className="pb-2.5 text-right">Forms</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-white/[0.04]">
+                  <tbody className="divide-y divide-white/[0.05]">
                     {filteredPages.map((p, idx) => (
-                      <tr key={`${p.url}-${idx}`} className="hover:bg-white/[0.02] transition">
-                        <td className="py-3 pl-1">
-                          <div className="font-mono text-white font-semibold">{p.path || '/'}</div>
-                          <div className="text-[10px] text-charcoal-400 font-mono truncate max-w-xs">
-                            {p.url}
-                          </div>
-                        </td>
-                        <td className="py-3 text-charcoal-200">{p.title || '—'}</td>
-                        <td className="py-3">
-                          <span className="spectra-pill bg-cyber-green/10 text-cyber-green border border-cyber-green/25 font-mono text-[10px]">
-                            {p.status_code || 200}
-                          </span>
-                        </td>
-                        <td className="py-3 font-mono text-charcoal-300">L{p.depth ?? 0}</td>
-                        <td className="py-3 text-right pr-1 text-charcoal-300 font-mono">
-                          {p.forms_found ?? 0} forms • {p.links_found ?? 0} links
-                        </td>
+                      <tr key={`${p.url}-${idx}`} className="hover:bg-white/[0.02]">
+                        <td className="py-3 font-mono text-white font-medium">{p.path || p.url}</td>
+                        <td className="py-3 text-charcoal-300">{p.title || '—'}</td>
+                        <td className="py-3 font-mono text-cyber-green">{p.status_code || 200}</td>
+                        <td className="py-3 text-right font-mono text-charcoal-300">{p.forms_found ?? 0}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -469,68 +373,47 @@ export default function AttackSurfaceMap() {
             </div>
           )}
 
-          {/* TAB 2: FORMS & INPUTS */}
           {activeTab === 'forms' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
               {filteredForms.length === 0 ? (
                 <div className="md:col-span-2 text-center py-8 text-xs text-charcoal-400">
-                  No HTML forms discovered on the crawled pages.
+                  No forms discovered on crawled pages.
                 </div>
               ) : (
                 filteredForms.map((form, idx) => (
                   <div
                     key={`${form.action}-${idx}`}
-                    className="p-4 rounded-xl bg-charcoal-900/80 border border-white/[0.06] space-y-3"
+                    className="p-4 rounded-xl bg-[#15161d] border border-white/[0.06] space-y-2.5"
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded bg-lavender/15 text-lavender border border-lavender/25 font-mono text-[10px] font-bold">
-                            {form.method || 'GET'}
-                          </span>
-                          <span className="font-mono text-xs font-bold text-white">
-                            {form.action}
-                          </span>
-                        </div>
-                        <p className="text-[10px] text-charcoal-400 mt-1 font-mono truncate">
-                          Found on: {form.page_url}
-                        </p>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="px-2 py-0.5 rounded bg-lavender/15 text-lavender font-mono text-[10px] font-semibold">
+                          {form.method || 'GET'}
+                        </span>
+                        <span className="font-mono text-xs font-medium text-white truncate">
+                          {form.action}
+                        </span>
                       </div>
-                      <span className="spectra-pill bg-peach/10 text-peach border border-peach/25 text-[10px] capitalize">
-                        {form.purpose || 'form'}
-                      </span>
+                      <span className="text-[11px] text-charcoal-400 capitalize">{form.purpose || 'form'}</span>
                     </div>
-
-                    <div className="space-y-1.5">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-charcoal-400 block">
-                        Discovered Input Fields ({form.inputs?.length || 0})
-                      </span>
-                      {form.inputs && form.inputs.length > 0 ? (
-                        <div className="flex flex-wrap gap-1.5">
-                          {form.inputs.map((inp, iIdx) => (
-                            <span
-                              key={`${inp.name}-${iIdx}`}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-charcoal-950 border border-white/[0.07] text-[11px]"
-                            >
-                              <span className="font-mono font-semibold text-white">{inp.name}</span>
-                              <span className="text-[10px] text-lavender">{inp.type}</span>
-                              {inp.required && (
-                                <span className="text-[9px] text-peach font-bold">*req</span>
-                              )}
-                            </span>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className="text-[11px] text-charcoal-500">No named input fields</span>
-                      )}
-                    </div>
+                    {form.inputs?.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {form.inputs.map((inp, iIdx) => (
+                          <span
+                            key={`${inp.name}-${iIdx}`}
+                            className="px-2 py-0.5 rounded-md bg-[#1d1f27] border border-white/[0.06] text-[11px] font-mono text-charcoal-200"
+                          >
+                            {inp.name} ({inp.type})
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))
               )}
             </div>
           )}
 
-          {/* TAB 3: ENDPOINTS */}
           {activeTab === 'endpoints' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
               {filteredEndpoints.length === 0 ? (
@@ -541,15 +424,15 @@ export default function AttackSurfaceMap() {
                 filteredEndpoints.map((ep, idx) => (
                   <div
                     key={`${ep.method}-${ep.path}-${idx}`}
-                    className="p-3 rounded-xl bg-charcoal-900/80 border border-white/[0.06] flex items-center justify-between gap-3"
+                    className="p-3 rounded-xl bg-[#15161d] border border-white/[0.06] flex items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="px-2 py-0.5 rounded bg-lavender/15 text-lavender font-mono text-[10px] font-bold shrink-0">
+                      <span className="px-2 py-0.5 rounded bg-lavender/15 text-lavender font-mono text-[10px] font-semibold shrink-0">
                         {ep.method || 'GET'}
                       </span>
                       <span className="font-mono text-xs text-white truncate">{ep.path}</span>
                     </div>
-                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-charcoal-950 border border-white/[0.06] text-charcoal-300 shrink-0">
+                    <span className="text-[10px] font-mono text-charcoal-400 shrink-0">
                       {ep.endpoint_type}
                     </span>
                   </div>
@@ -558,126 +441,69 @@ export default function AttackSurfaceMap() {
             </div>
           )}
 
-          {/* TAB 4: TECHNOLOGIES & BASELINE PROFILE */}
           {activeTab === 'tech' && (
-            <div className="space-y-5">
-              {/* Detected Technologies */}
-              <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-charcoal-400 mb-2.5 flex items-center gap-1.5">
-                  <Cpu className="w-3.5 h-3.5 text-lavender" /> Fingerprinted Technologies ({technologies.length})
-                </h4>
-                {technologies.length === 0 ? (
-                  <p className="text-xs text-charcoal-400">No explicit technology signatures detected.</p>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                    {technologies.map((tech, idx) => (
-                      <div
-                        key={`${tech.name}-${idx}`}
-                        className="p-3.5 rounded-xl bg-charcoal-900/80 border border-white/[0.06] space-y-1"
-                      >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-white">{tech.name}</span>
-                          <span className="text-[10px] text-lavender bg-lavender/10 px-2 py-0.5 rounded-full border border-lavender/20">
-                            {tech.category}
-                          </span>
-                        </div>
-                        <p className="text-[10px] font-mono text-charcoal-400 break-all">
-                          {tech.evidence}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* DNS & TLS Baseline */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div className="p-4 rounded-xl bg-charcoal-900/80 border border-white/[0.06] space-y-2.5">
-                  <div className="flex items-center gap-2 text-xs font-bold text-white">
-                    <Network className="w-4 h-4 text-peach" /> DNS Baseline Records
-                  </div>
-                  {dnsRecords.length === 0 ? (
-                    <p className="text-xs text-charcoal-400">No DNS records returned.</p>
-                  ) : (
-                    <div className="space-y-1.5">
-                      {dnsRecords.map((rec, idx) => (
-                        <div
-                          key={`${rec.record_type}-${idx}`}
-                          className="p-2.5 rounded-lg bg-charcoal-950 border border-white/[0.05] text-[11px]"
-                        >
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="font-mono font-bold text-peach">{rec.record_type}</span>
-                            <span className="font-mono text-charcoal-400">{rec.name}</span>
-                          </div>
-                          <div className="font-mono text-charcoal-200 break-all">
-                            {(rec.values || []).join(', ')}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="p-4 rounded-xl bg-charcoal-900/80 border border-white/[0.06] space-y-2.5">
-                  <div className="flex items-center gap-2 text-xs font-bold text-white">
-                    <Lock className="w-4 h-4 text-cyber-green" /> TLS / SSL Baseline Metadata
-                  </div>
-                  <div className="p-3 rounded-lg bg-charcoal-950 border border-white/[0.05] text-xs space-y-1.5 font-mono">
-                    <div className="flex justify-between">
-                      <span className="text-charcoal-400">TLS Enabled:</span>
-                      <span className={tlsMetadata.tls_enabled ? 'text-cyber-green' : 'text-cyber-amber'}>
-                        {String(Boolean(tlsMetadata.tls_enabled))}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-charcoal-400">Scheme / Port:</span>
-                      <span className="text-white">
-                        {tlsMetadata.scheme || 'http'} : {tlsMetadata.port || 80}
-                      </span>
-                    </div>
-                    {tlsMetadata.tls_version && (
-                      <div className="flex justify-between">
-                        <span className="text-charcoal-400">Protocol:</span>
-                        <span className="text-white">{tlsMetadata.tls_version}</span>
-                      </div>
-                    )}
-                    {tlsMetadata.issuer_cn && (
-                      <div className="flex justify-between">
-                        <span className="text-charcoal-400">Issuer:</span>
-                        <span className="text-white">{tlsMetadata.issuer_cn}</span>
-                      </div>
-                    )}
-                    {tlsMetadata.note && (
-                      <p className="text-[11px] font-sans text-charcoal-400 pt-1">
-                        {tlsMetadata.note}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Baseline HTTP Headers */}
-              <div className="p-4 rounded-xl bg-charcoal-900/80 border border-white/[0.06] space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs font-bold text-white">
-                    <Server className="w-4 h-4 text-lavender" /> Observed Baseline HTTP Response Headers
-                  </div>
-                  <span className="text-[10px] text-charcoal-400 flex items-center gap-1">
-                    <Sparkles className="w-3 h-3 text-lavender" /> Factual inventory (evaluated by Module 2)
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-60 overflow-y-auto">
-                  {Object.entries(baselineHeaders).map(([k, v]) => (
+            <div className="space-y-4">
+              {technologies.length === 0 ? (
+                <p className="text-xs text-charcoal-400">No technology signatures detected.</p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {technologies.map((tech, idx) => (
                     <div
-                      key={k}
-                      className="p-2 rounded-lg bg-charcoal-950 border border-white/[0.05] text-[11px] font-mono break-all"
+                      key={`${tech.name}-${idx}`}
+                      className="p-3.5 rounded-xl bg-[#15161d] border border-white/[0.06] space-y-1"
                     >
-                      <span className="text-lavender font-semibold">{k}:</span>{' '}
-                      <span className="text-charcoal-200">{v}</span>
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-white">{tech.name}</span>
+                        <span className="text-[10px] text-lavender">{tech.category}</span>
+                      </div>
+                      <p className="text-[11px] font-mono text-charcoal-400 break-all">{tech.evidence}</p>
                     </div>
                   ))}
                 </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                <div className="p-4 rounded-xl bg-[#15161d] border border-white/[0.06] space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                    <Network className="w-3.5 h-3.5 text-peach" /> DNS Records
+                  </div>
+                  {dnsRecords.length === 0 ? (
+                    <p className="text-xs text-charcoal-400">None returned.</p>
+                  ) : (
+                    dnsRecords.map((rec, idx) => (
+                      <div key={`${rec.record_type}-${idx}`} className="text-[11px] font-mono text-charcoal-300">
+                        <span className="text-peach font-semibold">{rec.record_type}:</span>{' '}
+                        {(rec.values || []).join(', ')}
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div className="p-4 rounded-xl bg-[#15161d] border border-white/[0.06] space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                    <Lock className="w-3.5 h-3.5 text-cyber-green" /> Connection Security
+                  </div>
+                  <div className="text-[11px] font-mono text-charcoal-300 space-y-1">
+                    <div>HTTPS Enabled: {tlsMetadata.tls_enabled ? 'Yes' : 'No'}</div>
+                    <div>Scheme / Port: {tlsMetadata.scheme || 'http'} : {tlsMetadata.port || 80}</div>
+                  </div>
+                </div>
               </div>
+
+              {Object.keys(baselineHeaders).length > 0 && (
+                <div className="p-4 rounded-xl bg-[#15161d] border border-white/[0.06] space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                    <Server className="w-3.5 h-3.5 text-lavender" /> Observed HTTP Headers
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-52 overflow-y-auto">
+                    {Object.entries(baselineHeaders).map(([k, v]) => (
+                      <div key={k} className="text-[11px] font-mono text-charcoal-300 break-all">
+                        <span className="text-lavender">{k}:</span> {v}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
